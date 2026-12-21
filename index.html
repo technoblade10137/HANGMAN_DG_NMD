@@ -1754,7 +1754,18 @@
       ]
     };
 
+    const DIFFICULTY_POINTS = Object.freeze({ easy: 5, medium: 10, hard: 15 });
+    Object.entries(QUESTIONS).forEach(([diff, questions]) => {
+      questions.forEach(item => {
+        item.id = `${diff}-${item.word.toLowerCase()}`;
+        item.points = DIFFICULTY_POINTS[diff];
+      });
+    });
+
     const ALL_QUESTIONS = [...QUESTIONS.easy, ...QUESTIONS.medium, ...QUESTIONS.hard];
+    if (new Set(ALL_QUESTIONS.map(item => item.id)).size !== ALL_QUESTIONS.length) {
+      throw new Error("Question IDs must be unique.");
+    }
 
     /* =====================================================================
        HELPERS & THEME
@@ -1784,20 +1795,24 @@
       requiredHostName: "HOST",
       teams: [
         { name: "Team 1", color: "#ef4444", score: 0, wins: 0, losses: 0, correctLetters: 0, wrongLetters: 0 },
-        { name: "Team 2", color: "#3b82f6", score: 0, wins: 0, losses: 0, correctLetters: 0, wrongLetters: 0 }
+        { name: "Team 2", color: "#3b82f6", score: 0, wins: 0, losses: 0, correctLetters: 0, wrongLetters: 0 },
+        { name: "Team 3", color: "#15967b", score: 0, wins: 0, losses: 0, correctLetters: 0, wrongLetters: 0 }
       ],
       roundHistory: [],
-      activeTurnIndex: 0, // 0 = Team 1, 1 = Team 2
+      activeTurnIndex: 0,
 
       // Hangman
       diff: "easy",
       currentItem: null,
+      currentTeamIndex: null,
       guessed: new Set(),
       wrongCount: 0,
       maxWrong: 6,
       roundOver: false,
       clueVisible: true,
-      played: { easy: new Set(), medium: new Set(), hard: new Set(), all: new Set() }
+      usedWordIds: new Set(),
+      matchAssignments: null,
+      completedWordIds: new Set()
     };
 
     function saveState() {
@@ -1807,6 +1822,16 @@
           teams: state.teams,
           roundHistory: state.roundHistory,
           activeTurnIndex: state.activeTurnIndex,
+          diff: state.diff,
+          usedWordIds: [...state.usedWordIds],
+          matchAssignments: state.matchAssignments,
+          completedWordIds: [...state.completedWordIds],
+          currentItemId: state.currentItem ? state.currentItem.id : null,
+          currentTeamIndex: state.currentTeamIndex,
+          guessedLetters: [...state.guessed],
+          wrongCount: state.wrongCount,
+          roundOver: state.roundOver,
+          clueVisible: state.clueVisible,
           theme: document.documentElement.getAttribute("data-theme") || "dark"
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -1821,14 +1846,62 @@
         if (!raw) return;
         const data = JSON.parse(raw);
         if (data.requiredHostName) state.requiredHostName = String(data.requiredHostName);
-        if (Array.isArray(data.teams) && data.teams.length === 2) {
+        if (Array.isArray(data.teams) && data.teams.length >= 2 && data.teams.length <= 3) {
           state.teams = state.teams.map((def, i) => ({
             ...def,
-            ...data.teams[i]
+            ...(data.teams[i] || {})
           }));
         }
         if (Array.isArray(data.roundHistory)) state.roundHistory = data.roundHistory;
-        if (data.activeTurnIndex === 0 || data.activeTurnIndex === 1) state.activeTurnIndex = data.activeTurnIndex;
+        if (Number.isInteger(data.activeTurnIndex) && data.activeTurnIndex >= 0 && data.activeTurnIndex < state.teams.length) {
+          state.activeTurnIndex = data.activeTurnIndex;
+        }
+        if (["easy", "medium", "hard", "all"].includes(data.diff)) state.diff = data.diff;
+        const validIds = new Set(ALL_QUESTIONS.map(item => item.id));
+        state.usedWordIds = new Set(Array.isArray(data.usedWordIds)
+          ? data.usedWordIds.filter(id => validIds.has(id))
+          : []);
+        state.matchAssignments = null;
+        state.completedWordIds = new Set();
+        if (Array.isArray(data.matchAssignments) && data.matchAssignments.length === 3) {
+          const assignmentIds = [];
+          const assignmentsAreValid = data.matchAssignments.every((assignment, teamIndex) =>
+            ["easy", "medium", "hard"].every(diff => {
+              const id = assignment && assignment[diff];
+              const item = ALL_QUESTIONS.find(question => question.id === id);
+              if (!item || item.diff !== diff) return false;
+              assignmentIds.push(id);
+              return true;
+            })
+          );
+          if (assignmentsAreValid && new Set(assignmentIds).size === 9) {
+            state.matchAssignments = data.matchAssignments.map(assignment => ({
+              easy: assignment.easy,
+              medium: assignment.medium,
+              hard: assignment.hard
+            }));
+            assignmentIds.forEach(id => state.usedWordIds.add(id));
+            state.completedWordIds = new Set(Array.isArray(data.completedWordIds)
+              ? data.completedWordIds.filter(id => assignmentIds.includes(id))
+              : []);
+            const current = ALL_QUESTIONS.find(item => item.id === data.currentItemId);
+            if (current && assignmentIds.includes(current.id)) {
+              state.currentItem = current;
+              state.currentTeamIndex = Number.isInteger(data.currentTeamIndex) &&
+                data.currentTeamIndex >= 0 && data.currentTeamIndex < state.teams.length
+                ? data.currentTeamIndex
+                : null;
+              state.guessed = new Set(Array.isArray(data.guessedLetters)
+                ? data.guessedLetters.filter(letter => /^[A-Z]$/.test(letter))
+                : []);
+              state.wrongCount = Number.isInteger(data.wrongCount)
+                ? Math.max(0, Math.min(state.maxWrong, data.wrongCount))
+                : 0;
+              state.roundOver = Boolean(data.roundOver);
+              state.clueVisible = data.clueVisible !== false;
+            }
+          }
+        }
         if (data.theme === "light" || data.theme === "dark") {
           document.documentElement.setAttribute("data-theme", data.theme);
           themeToggleBtn.textContent = data.theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode";
@@ -1867,6 +1940,15 @@
         label: "Team Name",
         placeholder: "e.g., Beta Minds",
         btn: "Enter Game as Team 2 →"
+      },
+      team3: {
+        title: "Sign in as Team 3",
+        sub: "Enter your team name below to enter the Math Hangman arena.",
+        slot: "Selected Slot: Team 3 (Green)",
+        dot: "#15967b",
+        label: "Team Name",
+        placeholder: "e.g., Gamma Group",
+        btn: "Enter Game as Team 3 →"
       },
       host: {
         title: "Sign in as Host",
@@ -1929,15 +2011,11 @@
       const entered = document.getElementById("loginNameInput").value.trim();
       loginErrorEl.classList.remove("show");
 
-      if (role === "team1") {
-        state.teams[0].name = entered || state.teams[0].name || "Team 1";
-        state.currentRole = "team1";
-        state.activeTurnIndex = 0;
-        saveState();
-      } else if (role === "team2") {
-        state.teams[1].name = entered || state.teams[1].name || "Team 2";
-        state.currentRole = "team2";
-        state.activeTurnIndex = 1;
+      const teamIndex = getTeamIndexForRole(role);
+      if (teamIndex !== null) {
+        state.teams[teamIndex].name = entered || state.teams[teamIndex].name;
+        state.currentRole = role;
+        state.activeTurnIndex = teamIndex;
         saveState();
       } else {
         if (!entered || entered.toUpperCase() !== state.requiredHostName.trim().toUpperCase()) {
@@ -1971,23 +2049,24 @@
         hostDashboard.classList.add("show");
         gamePlayContainer.style.display = "none";
         renderHostDashboard();
-      } else if (state.currentRole === "team1") {
-        badge.innerHTML = `🔴 ${escapeHtml(state.teams[0].name)}`;
-        hostBtn.style.display = "none";
-        hostDashboard.classList.remove("show");
-        gamePlayContainer.style.display = "";
       } else {
-        badge.innerHTML = `🔵 ${escapeHtml(state.teams[1].name)}`;
+        const teamIndex = getTeamIndexForRole(state.currentRole);
+        const team = state.teams[teamIndex];
+        badge.innerHTML = `<span style="color:${team.color};">●</span> ${escapeHtml(team.name)}`;
         hostBtn.style.display = "none";
         hostDashboard.classList.remove("show");
         gamePlayContainer.style.display = "";
+        if (state.currentItem && state.currentTeamIndex === teamIndex &&
+            !state.completedWordIds.has(state.currentItem.id)) {
+          state.activeTurnIndex = teamIndex;
+          restoreCurrentRound();
+        } else {
+          loadNextQuestion(state.diff, teamIndex);
+        }
       }
 
       renderScoreboard();
       updateTurnBadge();
-      if (state.currentRole !== "host" && !state.currentItem) {
-        loadNextQuestion();
-      }
     }
 
     document.getElementById("switchRoleBtn").addEventListener("click", () => {
@@ -2030,7 +2109,7 @@
       grid.innerHTML = "";
 
       state.teams.forEach((team, idx) => {
-        const slotLabel = idx === 0 ? "Team 1" : "Team 2";
+        const slotLabel = `Team ${idx + 1}`;
 
         const card = document.createElement("div");
         card.className = "progress-card";
@@ -2081,9 +2160,12 @@
     function openHostModal() {
       document.getElementById("hostT1Name").value = state.teams[0].name;
       document.getElementById("hostT2Name").value = state.teams[1].name;
+      document.getElementById("hostT3Name").value = state.teams[2].name;
       document.getElementById("hostT1Score").textContent = String(state.teams[0].score);
       document.getElementById("hostT2Score").textContent = String(state.teams[1].score);
+      document.getElementById("hostT3Score").textContent = String(state.teams[2].score);
       document.getElementById("hostRequiredNameInput").value = state.requiredHostName;
+      updateHostWordOptions();
       hostModal.classList.add("open");
     }
 
@@ -2093,6 +2175,7 @@
 
     document.getElementById("hostControlsBtn").addEventListener("click", openHostModal);
     document.getElementById("dashOpenControlsBtn").addEventListener("click", openHostModal);
+    document.getElementById("startNewMatchBtn").addEventListener("click", startNewMatch);
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {
       if (state.roundHistory.length === 0) {
         showToast("Round history is already empty.");
@@ -2110,8 +2193,7 @@
 
     window.adjustScore = function(teamIdx, delta) {
       state.teams[teamIdx].score = Math.max(0, state.teams[teamIdx].score + delta);
-      document.getElementById(teamIdx === 0 ? "hostT1Score" : "hostT2Score").textContent =
-        String(state.teams[teamIdx].score);
+      document.getElementById(`hostT${teamIdx + 1}Score`).textContent = String(state.teams[teamIdx].score);
       renderScoreboard();
       renderHostDashboard();
       saveState();
@@ -2120,9 +2202,11 @@
     document.getElementById("hostSaveBtn").addEventListener("click", () => {
       const t1 = document.getElementById("hostT1Name").value.trim();
       const t2 = document.getElementById("hostT2Name").value.trim();
+      const t3 = document.getElementById("hostT3Name").value.trim();
       const newHost = document.getElementById("hostRequiredNameInput").value.trim();
       if (t1) state.teams[0].name = t1;
       if (t2) state.teams[1].name = t2;
+      if (t3) state.teams[2].name = t3;
       if (newHost) state.requiredHostName = newHost;
       if (state.currentRole === "host") {
         document.getElementById("headerRoleBadge").innerHTML = `👑 ${escapeHtml(state.requiredHostName)} (Host)`;
@@ -2136,10 +2220,10 @@
     });
 
     document.getElementById("hostResetScoresBtn").addEventListener("click", () => {
-      state.teams[0].score = 0;
-      state.teams[1].score = 0;
-      document.getElementById("hostT1Score").textContent = "0";
-      document.getElementById("hostT2Score").textContent = "0";
+      state.teams.forEach((team, idx) => {
+        team.score = 0;
+        document.getElementById(`hostT${idx + 1}Score`).textContent = "0";
+      });
       renderScoreboard();
       renderHostDashboard();
       saveState();
@@ -2155,14 +2239,29 @@
         t.wrongLetters = 0;
       });
       state.roundHistory = [];
-      state.played = { easy: new Set(), medium: new Set(), hard: new Set(), all: new Set() };
-      document.getElementById("hostT1Score").textContent = "0";
-      document.getElementById("hostT2Score").textContent = "0";
+      state.teams.forEach((team, idx) => {
+        document.getElementById(`hostT${idx + 1}Score`).textContent = "0";
+      });
       renderScoreboard();
       renderHostDashboard();
       updateProgress();
       saveState();
       showToast("All team progress and history reset!");
+    });
+
+    document.getElementById("resetUsedWordsBtn").addEventListener("click", () => {
+      if (!window.confirm("Clear all used-word history and end the current match?")) return;
+      state.usedWordIds.clear();
+      state.matchAssignments = null;
+      state.completedWordIds.clear();
+      state.currentItem = null;
+      state.currentTeamIndex = null;
+      state.guessed.clear();
+      state.wrongCount = 0;
+      state.roundOver = false;
+      saveState();
+      updateHostWordOptions();
+      showToast("Used words pool reset.");
     });
 
     document.getElementById("hostRevealAnswerBtn").addEventListener("click", () => {
@@ -2171,14 +2270,16 @@
     });
 
     document.getElementById("hostJumpWordBtn").addEventListener("click", () => {
-      const word = document.getElementById("hostWordSelect").value;
-      const found = ALL_QUESTIONS.find(q => q.word === word);
-      if (found) {
-        state.currentItem = found;
-        resetRound();
-        closeHostModal();
-        showToast(`Loaded: ${found.diff.toUpperCase()} question`);
+      const id = document.getElementById("hostWordSelect").value;
+      const found = ALL_QUESTIONS.find(q => q.id === id);
+      const assignment = findAssignmentForWord(id);
+      if (!found || !assignment || state.completedWordIds.has(id)) {
+        showToast("Only unused words assigned to the current match can be loaded.");
+        return;
       }
+      loadAssignedQuestion(found, assignment.teamIndex);
+      closeHostModal();
+      showToast(`Loaded: ${found.diff.toUpperCase()} question`);
     });
 
     /* =====================================================================
@@ -2198,15 +2299,7 @@
         kb.appendChild(btn);
       }
 
-      // Populate Host word jump dropdown
-      const sel = document.getElementById("hostWordSelect");
-      sel.innerHTML = "";
-      ALL_QUESTIONS.forEach(item => {
-        const opt = document.createElement("option");
-        opt.value = item.word;
-        opt.textContent = `[${item.diff.toUpperCase()}] ${item.word}`;
-        sel.appendChild(opt);
-      });
+      updateHostWordOptions();
 
       // Difficulty buttons
       document.querySelectorAll("#diffControl .seg-btn").forEach(btn => {
@@ -2214,7 +2307,7 @@
           document.querySelectorAll("#diffControl .seg-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           state.diff = btn.dataset.diff;
-          loadNextQuestion();
+          loadNextQuestion(state.diff, getCurrentRoleTeamIndex());
         });
       });
 
@@ -2226,10 +2319,7 @@
       document.getElementById("resetRoundBtn").addEventListener("click", resetRound);
 
       document.getElementById("nextQuestionBtn").addEventListener("click", () => {
-        if (state.roundOver) {
-          advanceTurn();
-        }
-        loadNextQuestion();
+        loadNextQuestion(state.diff, getCurrentRoleTeamIndex());
       });
 
       document.getElementById("toggleClueBtn").addEventListener("click", () => {
