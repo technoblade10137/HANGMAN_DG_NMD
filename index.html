@@ -975,7 +975,7 @@
     }
 
     .hm-body-part {
-      stroke: var(--red);
+      stroke: var(--blue);
       stroke-width: 5;
       stroke-linecap: round;
       fill: none;
@@ -985,6 +985,61 @@
 
     .hm-body-part.visible {
       opacity: 1;
+    }
+
+    .trapdoor {
+      stroke: var(--red);
+      stroke-width: 5;
+      stroke-linecap: round;
+    }
+
+    .trapdoor.open {
+      stroke-width: 6;
+    }
+
+    .face {
+      display: none;
+      stroke: var(--text-main);
+      stroke-width: 2;
+      stroke-linecap: round;
+      fill: none;
+    }
+
+    .face-eye {
+      fill: var(--text-main);
+      stroke: none;
+    }
+
+    .face-mouth {
+      fill: none;
+      stroke: var(--text-main);
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+
+    .hangman-svg.expression-calm .face-calm,
+    .hangman-svg.expression-nervous .face-nervous,
+    .hangman-svg.expression-panicked .face-panicked,
+    .hangman-svg.expression-dead .face-dead {
+      display: block;
+    }
+
+    .hangman-stage.lost .hm-body-part {
+      stroke: var(--red);
+    }
+
+    .hangman-stage.lost .face-dead path {
+      stroke: var(--red);
+      stroke-width: 3;
+    }
+
+    .hangman-caption {
+      min-height: 3.2em;
+      margin: 0.7rem 0 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1.5;
     }
 
     .hangman-playarea {
@@ -1194,6 +1249,35 @@
 
     .login-error.show {
       display: block;
+    }
+
+    .status-banner.loss-result {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.45rem;
+      border: 1px solid var(--red);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      box-shadow: var(--shadow);
+    }
+
+    .loss-result-title {
+      color: var(--red);
+      font-size: 1.25rem;
+    }
+
+    .loss-result-copy {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hm-body-part {
+        transition: none;
+      }
+
     }
 
     .helper-note {
@@ -1419,6 +1503,7 @@
       <span class="role-badge" id="headerRoleBadge" style="display:none;"></span>
       <button class="btn-host" id="hostControlsBtn" style="display:none;">⚙️ Host Controls</button>
       <button class="btn-header" id="switchRoleBtn" style="display:none;">↩ Switch Role / Logout</button>
+      <button class="btn-header" id="sfxToggleBtn" type="button" aria-pressed="true" title="Toggle sound effects">SFX: ON</button>
       <button class="btn-header" id="themeToggleBtn" title="Toggle Dark/Light Mode">☀️ Light Mode</button>
     </div>
   </header>
@@ -1563,23 +1648,45 @@
 
       <div class="hangman-layout">
         <!-- SVG Hangman Stage -->
-        <aside class="hangman-stage">
-          <svg class="hangman-svg" viewBox="0 0 240 260" aria-label="Hangman drawing">
-            <line class="hm-part" x1="20" y1="240" x2="220" y2="240" />
+        <aside class="hangman-stage" id="hangmanStage">
+          <svg class="hangman-svg" id="hangmanSvg" viewBox="0 0 240 260" aria-label="Hangman drawing">
+            <line class="hm-part" x1="20" y1="240" x2="115" y2="240" />
+            <line class="hm-part" x1="195" y1="240" x2="220" y2="240" />
             <line class="hm-part" x1="65" y1="240" x2="65" y2="25" />
             <line class="hm-part" x1="65" y1="25" x2="155" y2="25" />
             <line class="hm-part" x1="155" y1="25" x2="155" y2="55" />
-            <!-- 6 Body Parts -->
-            <circle class="hm-body-part" id="hm-part-1" cx="155" cy="78" r="22" />
-            <line class="hm-body-part" id="hm-part-2" x1="155" y1="100" x2="155" y2="165" />
-            <line class="hm-body-part" id="hm-part-3" x1="155" y1="115" x2="122" y2="145" />
-            <line class="hm-body-part" id="hm-part-4" x1="155" y1="115" x2="188" y2="145" />
-            <line class="hm-body-part" id="hm-part-5" x1="155" y1="165" x2="128" y2="210" />
-            <line class="hm-body-part" id="hm-part-6" x1="155" y1="165" x2="182" y2="210" />
+            <line class="trapdoor" id="trapdoor" x1="115" y1="240" x2="195" y2="240" />
+            <g id="hangmanFigure">
+              <circle class="hm-body-part" id="hm-part-1" cx="155" cy="78" r="22" />
+              <line class="hm-body-part" id="hm-part-2" x1="155" y1="100" x2="155" y2="165" />
+              <line class="hm-body-part" id="hm-part-3" x1="155" y1="115" x2="122" y2="145" />
+              <line class="hm-body-part" id="hm-part-4" x1="155" y1="115" x2="188" y2="145" />
+              <line class="hm-body-part" id="hm-part-5" x1="155" y1="165" x2="128" y2="210" />
+              <line class="hm-body-part" id="hm-part-6" x1="155" y1="165" x2="182" y2="210" />
+              <g class="face face-calm">
+                <circle class="face-eye" cx="148" cy="73" r="2.2" />
+                <circle class="face-eye" cx="162" cy="73" r="2.2" />
+                <path class="face-mouth" d="M147 84 Q155 91 163 84" />
+              </g>
+              <g class="face face-nervous">
+                <path d="M145 71 l6 4 M151 71 l-6 4 M159 71 l6 4 M165 71 l-6 4" />
+                <path class="face-mouth" d="M149 87 Q155 82 161 87" />
+              </g>
+              <g class="face face-panicked">
+                <ellipse cx="148" cy="73" rx="3" ry="4" />
+                <ellipse cx="162" cy="73" rx="3" ry="4" />
+                <ellipse cx="155" cy="88" rx="4" ry="5" />
+              </g>
+              <g class="face face-dead">
+                <path d="M145 70 l6 6 m0-6 l-6 6 M159 70 l6 6 m0-6 l-6 6" />
+                <path class="face-mouth" d="M149 88 Q155 82 161 88" />
+              </g>
+            </g>
           </svg>
           <p style="margin-top:0.75rem; font-weight:800; font-size:1.1rem;">
             Wrong Guesses: <span id="wrongCountText" style="color:var(--red);">0</span> / 6
           </p>
+          <p class="hangman-caption" id="hangmanCaption" aria-live="polite"></p>
           <p id="turnBadgeText" style="margin-top:0.35rem; font-size:0.95rem; color:var(--text-muted); font-weight:700;"></p>
         </aside>
 
@@ -1611,6 +1718,7 @@
           <h2>👑 Host Dashboard &amp; Team Progress</h2>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <button type="button" class="btn-primary" id="startNewMatchBtn">▶ Start New Match</button>
+            <button type="button" class="btn-red" id="resetNewGameBtn">↺ Reset for New Game</button>
             <button type="button" class="btn-secondary" id="dashOpenControlsBtn">⚙️ Manage Settings</button>
           </div>
         </div>
@@ -1656,7 +1764,7 @@
       </div>
 
       <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:0.9rem;">
-        Rename teams, adjust scores, customize the required Host name, reveal the current answer, or jump to a specific word.
+        Rename teams, adjust scores, configure host access, reveal the answer, or load a pending match question.
       </p>
 
       <!-- Team 1 Row -->
@@ -1691,7 +1799,7 @@
       </div>
 
       <div class="form-field" style="margin-top:0.8rem;">
-        <label for="hostWordSelect">Jump to Specific Word / Question:</label>
+        <label for="hostWordSelect">Load Pending Match Question:</label>
         <div style="display:flex; gap:0.5rem;">
           <select id="hostWordSelect" class="text-input" style="padding:0.55rem 0.75rem;"></select>
           <button type="button" class="btn-secondary" id="hostJumpWordBtn">Load</button>
@@ -1701,7 +1809,7 @@
       <div class="modal-footer">
         <button type="button" class="btn-red" id="hostRevealAnswerBtn" style="margin-right:auto;">Reveal Answer</button>
         <button type="button" class="btn-red" id="resetUsedWordsBtn">Reset Used Words Pool</button>
-        <button type="button" class="btn-red" id="hostResetAllBtn">Reset All Progress</button>
+        <button type="button" class="btn-red" id="hostResetAllBtn">Reset All Progress / New Game</button>
         <button type="button" class="btn-secondary" id="hostResetScoresBtn">Reset Scores</button>
         <button type="button" class="btn-primary" id="hostSaveBtn" style="padding:0.6rem 1.15rem;">Save &amp; Close</button>
       </div>
@@ -1757,7 +1865,8 @@
     const DIFFICULTY_POINTS = Object.freeze({ easy: 5, medium: 10, hard: 15 });
     Object.entries(QUESTIONS).forEach(([diff, questions]) => {
       questions.forEach(item => {
-        item.id = `${diff}-${item.word.toLowerCase()}`;
+        item.diff = diff;
+        item.id = `word-${item.word.toLowerCase()}`;
         item.points = DIFFICULTY_POINTS[diff];
       });
     });
@@ -1790,7 +1899,7 @@
     const STORAGE_KEY = "math_hangman_state_v1";
 
     const state = {
-      selectedLoginRole: "team1", // 'team1' | 'team2' | 'host'
+      selectedLoginRole: "team1",
       currentRole: null,          // null until signed in
       requiredHostName: "HOST",
       teams: [
@@ -1810,10 +1919,183 @@
       maxWrong: 6,
       roundOver: false,
       clueVisible: true,
+      sfxEnabled: true,
       usedWordIds: new Set(),
       matchAssignments: null,
       completedWordIds: new Set()
     };
+
+    let audioContext = null;
+    let audioMasterGain = null;
+    let kickAudio = null;
+
+    function playKickAudio() {
+      if (!state.sfxEnabled) return;
+      if (!kickAudio) {
+        kickAudio = new Audio("./KICK.MP3.mp3");
+        kickAudio.preload = "auto";
+        kickAudio.addEventListener("error", () => {
+          const message = kickAudio.error ? kickAudio.error.message : "Unknown media error";
+          console.warn("Could not load KICK.MP3.mp3:", message);
+        });
+      }
+
+      kickAudio.pause();
+      if (kickAudio.readyState > 0) kickAudio.currentTime = 0;
+      kickAudio.volume = 0.75;
+      const playback = kickAudio.play();
+      if (playback) {
+        playback.catch(error => console.warn("Could not play KICK.MP3.mp3:", error));
+      }
+    }
+
+    function stopKickAudio() {
+      if (!kickAudio) return;
+      kickAudio.pause();
+      if (kickAudio.readyState > 0) kickAudio.currentTime = 0;
+    }
+
+    function getAudioContext() {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return null;
+      if (!audioContext || audioContext.state === "closed") {
+        audioContext = new AudioContextConstructor();
+        audioMasterGain = audioContext.createGain();
+        audioMasterGain.gain.value = state.sfxEnabled ? 1 : 0;
+        audioMasterGain.connect(audioContext.destination);
+      }
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch(err => console.warn("Could not resume audio context:", err));
+      }
+      return audioContext;
+    }
+
+    function setAudioMuted(muted, delay = 0) {
+      if (!audioContext || !audioMasterGain) return;
+      const startTime = audioContext.currentTime + delay;
+      audioMasterGain.gain.cancelScheduledValues(startTime);
+      audioMasterGain.gain.setValueAtTime(audioMasterGain.gain.value, startTime);
+      audioMasterGain.gain.linearRampToValueAtTime(muted ? 0 : 1, startTime + 0.01);
+    }
+
+    function playTone(frequency, duration, { type = "sine", volume = 0.035, endFrequency, delay = 0 } = {}) {
+      if (!state.sfxEnabled) return;
+      const context = getAudioContext();
+      if (!context) return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const startTime = context.currentTime + delay;
+      const endTime = startTime + duration;
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, startTime);
+      if (endFrequency) oscillator.frequency.exponentialRampToValueAtTime(endFrequency, endTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.exponentialRampToValueAtTime(volume, startTime + Math.min(0.01, duration / 3));
+      gain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+      oscillator.connect(gain);
+      gain.connect(audioMasterGain || context.destination);
+      oscillator.onended = () => {
+        oscillator.disconnect();
+        gain.disconnect();
+      };
+      oscillator.start(startTime);
+      oscillator.stop(endTime + 0.005);
+    }
+
+    function playClick() {
+      playTone(820, 0.07, { volume: 0.075 });
+    }
+
+    function playCorrect() {
+      playTone(660, 0.11, { type: "triangle", volume: 0.035 });
+      playTone(880, 0.12, { type: "triangle", volume: 0.035, delay: 0.09 });
+    }
+
+    function playWrong(wrongCount) {
+      const pitches = [520, 610, 700, 790, 880, 970];
+      const pitch = pitches[Math.max(0, Math.min(pitches.length - 1, wrongCount - 1))];
+      playTone(pitch, 0.18, { type: "sine", volume: 0.05, endFrequency: pitch * 0.78 });
+    }
+
+    function playNearDeathReaction() {
+      if (!state.sfxEnabled) return;
+      const Utterance = window.SpeechSynthesisUtterance;
+      if (!window.speechSynthesis || typeof Utterance !== "function") {
+        playKickAudio();
+        return;
+      }
+
+      const reaction = new Utterance("Oops, I'm dead.");
+      reaction.rate = 1.08;
+      reaction.pitch = 1.35;
+      reaction.volume = 0.85;
+      reaction.onend = () => {
+        if (state.sfxEnabled) playKickAudio();
+      };
+      reaction.onerror = event => {
+        if (event.error === "canceled" || event.error === "interrupted") return;
+        console.warn("Near-death voice line failed:", event.error);
+        if (state.sfxEnabled) playKickAudio();
+      };
+      window.speechSynthesis.speak(reaction);
+    }
+
+    function vibrateForWrongGuess(wrongCount) {
+      if (typeof navigator.vibrate !== "function") return;
+      const patterns = [
+        [35],
+        [50, 25, 50],
+        [70, 30, 85],
+        [100, 35, 100, 35, 100],
+        [140, 40, 150, 40, 170],
+        [190, 50, 240]
+      ];
+      navigator.vibrate(patterns[Math.max(0, Math.min(patterns.length - 1, wrongCount - 1))]);
+    }
+
+    function playDrop() {
+      playTone(560, 0.54, { type: "sawtooth", volume: 0.04, endFrequency: 82 });
+      playTone(72, 0.2, { type: "triangle", volume: 0.055, delay: 0.53 });
+    }
+
+    function playWin() {
+      [523, 659, 784].forEach((frequency, index) => {
+        playTone(frequency, 0.17, { type: "triangle", volume: 0.04, delay: index * 0.095 });
+      });
+    }
+
+    function updateSfxToggle() {
+      const button = document.getElementById("sfxToggleBtn");
+      if (!button) return;
+      button.textContent = `SFX: ${state.sfxEnabled ? "ON" : "OFF"}`;
+      button.setAttribute("aria-pressed", String(state.sfxEnabled));
+    }
+
+    document.addEventListener("click", () => {
+      if (state.sfxEnabled) getAudioContext();
+    }, { capture: true, once: true });
+    document.addEventListener("click", event => {
+      const control = event.target instanceof Element
+        ? event.target.closest("button, input, select, textarea, a[href], [role='button'], [role='tab']")
+        : null;
+      if (!control || control.id === "sfxToggleBtn") return;
+      playClick();
+    }, true);
+    document.getElementById("sfxToggleBtn").addEventListener("click", () => {
+      if (state.sfxEnabled) {
+        playClick();
+        state.sfxEnabled = false;
+        setAudioMuted(true, 0.055);
+        stopKickAudio();
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } else {
+        state.sfxEnabled = true;
+        setAudioMuted(false);
+        playClick();
+      }
+      updateSfxToggle();
+      saveState();
+    });
 
     function saveState() {
       try {
@@ -1832,6 +2114,7 @@
           wrongCount: state.wrongCount,
           roundOver: state.roundOver,
           clueVisible: state.clueVisible,
+          sfxEnabled: state.sfxEnabled,
           theme: document.documentElement.getAttribute("data-theme") || "dark"
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -1845,6 +2128,8 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const data = JSON.parse(raw);
+        if (typeof data.sfxEnabled === "boolean") state.sfxEnabled = data.sfxEnabled;
+        updateSfxToggle();
         state.currentItem = null;
         state.currentTeamIndex = null;
         state.guessed = new Set();
@@ -2061,8 +2346,7 @@
         hostBtn.style.display = "none";
         hostDashboard.classList.remove("show");
         gamePlayContainer.style.display = "";
-        if (state.currentItem && state.currentTeamIndex === teamIndex &&
-            !state.completedWordIds.has(state.currentItem.id)) {
+        if (state.currentItem && state.currentTeamIndex === teamIndex) {
           state.activeTurnIndex = teamIndex;
           restoreCurrentRound();
         } else {
@@ -2135,7 +2419,7 @@
               <div class="stat-lbl">Wrong</div>
             </div>
             <div class="stat-box">
-              <div class="stat-val" style="color:var(--red);">${team.wrongLetters}</div>
+              <div class="stat-val" style="color:var(--red);">${team.losses}</div>
               <div class="stat-lbl">Hanged</div>
             </div>
           </div>
@@ -2152,7 +2436,7 @@
       tbody.innerHTML = state.roundHistory.map(r => `
         <tr>
           <td><strong>${escapeHtml(r.word)}</strong></td>
-          <td style="text-transform:uppercase; font-size:0.78rem; font-weight:700;">${escapeHtml(r.diff)}</td>
+          <td style="text-transform:uppercase; font-size:0.78rem; font-weight:700;">${escapeHtml(r.diff)} · ${DIFFICULTY_POINTS[r.diff]} pts</td>
           <td>${escapeHtml(r.team)}</td>
           <td><span class="res-badge ${r.result === "Solved" ? "solved" : "hanged"}">${escapeHtml(r.result)}</span></td>
           <td>${r.wrongGuesses} / 6</td>
@@ -2181,6 +2465,7 @@
     document.getElementById("hostControlsBtn").addEventListener("click", openHostModal);
     document.getElementById("dashOpenControlsBtn").addEventListener("click", openHostModal);
     document.getElementById("startNewMatchBtn").addEventListener("click", startNewMatch);
+    document.getElementById("resetNewGameBtn").addEventListener("click", resetAllProgress);
     document.getElementById("clearHistoryBtn").addEventListener("click", () => {
       if (state.roundHistory.length === 0) {
         showToast("Round history is already empty.");
@@ -2235,8 +2520,14 @@
       showToast("Scores reset to 0.");
     });
 
-    document.getElementById("hostResetAllBtn").addEventListener("click", () => {
-      state.teams.forEach(t => {
+    document.getElementById("hostResetAllBtn").addEventListener("click", resetAllProgress);
+
+    function resetAllProgress() {
+      if (!window.confirm("Start a fresh game? This resets team scores and stats, round history, the used-word pool, and the current match. You can then start a new match.")) {
+        return;
+      }
+      state.teams.forEach((t, index) => {
+        t.name = `Team ${index + 1}`;
         t.score = 0;
         t.wins = 0;
         t.losses = 0;
@@ -2244,15 +2535,26 @@
         t.wrongLetters = 0;
       });
       state.roundHistory = [];
+      state.activeTurnIndex = 0;
+      state.usedWordIds.clear();
+      state.matchAssignments = null;
+      state.completedWordIds.clear();
+      state.currentItem = null;
+      state.currentTeamIndex = null;
+      state.guessed.clear();
+      state.wrongCount = 0;
+      state.roundOver = false;
       state.teams.forEach((team, idx) => {
+        document.getElementById(`hostT${idx + 1}Name`).value = team.name;
         document.getElementById(`hostT${idx + 1}Score`).textContent = "0";
       });
       renderScoreboard();
       renderHostDashboard();
       updateProgress();
+      updateHostWordOptions();
       saveState();
-      showToast("All team progress and history reset!");
-    });
+      showToast("New game reset. Start a new match when ready.");
+    }
 
     document.getElementById("resetUsedWordsBtn").addEventListener("click", () => {
       if (!window.confirm("Clear all used-word history and end the current match?")) return;
@@ -2342,10 +2644,6 @@
         const key = e.key.toUpperCase();
         if (/^[A-Z]$/.test(key)) handleGuess(key);
       });
-    }
-
-    function getPool(diff) {
-      return diff === "all" ? ALL_QUESTIONS : QUESTIONS[diff];
     }
 
     function getTeamIndexForRole(role) {
@@ -2496,10 +2794,15 @@
       document.getElementById("clueDiffTag").textContent = "—";
       document.getElementById("wrongCountText").textContent = "0";
       document.getElementById("wordDisplay").innerHTML = "";
-      document.getElementById("gameBanner").className = "status-banner";
+      const banner = document.getElementById("gameBanner");
+      banner.className = "status-banner";
+      banner.replaceChildren();
+      banner.style.removeProperty("background");
+      banner.style.removeProperty("color");
       for (let i = 1; i <= 6; i++) {
         document.getElementById(`hm-part-${i}`).classList.remove("visible");
       }
+      renderHangmanState();
       document.querySelectorAll("#keyboard .key-btn").forEach(button => {
         button.disabled = true;
         button.classList.remove("correct", "wrong");
@@ -2527,6 +2830,8 @@
       const banner = document.getElementById("gameBanner");
       banner.className = "status-banner";
       banner.textContent = "";
+      banner.style.removeProperty("background");
+      banner.style.removeProperty("color");
 
       document.getElementById("clueText").textContent = state.currentItem.clue;
       document.getElementById("clueText").style.visibility = state.clueVisible ? "visible" : "hidden";
@@ -2538,6 +2843,7 @@
       for (let i = 1; i <= 6; i++) {
         document.getElementById(`hm-part-${i}`).classList.remove("visible");
       }
+      renderHangmanState();
 
       document.querySelectorAll("#keyboard .key-btn").forEach(btn => {
         btn.disabled = false;
@@ -2564,6 +2870,10 @@
       document.getElementById("wrongCountText").textContent = String(state.wrongCount);
       for (let i = 1; i <= 6; i++) {
         document.getElementById(`hm-part-${i}`).classList.toggle("visible", i <= state.wrongCount);
+      }
+      renderHangmanState();
+      if (state.roundOver && state.wrongCount >= state.maxWrong) {
+        showLossResult(state.currentItem.word);
       }
       document.querySelectorAll("#keyboard .key-btn").forEach(btn => {
         const letter = btn.dataset.letter;
@@ -2622,11 +2932,13 @@
           activeTeam.wins += 1;
           completeCurrentQuestion();
           recordRoundHistory(activeTeam.name, "Solved");
+          playWin();
           showBanner(`🎉 ${activeTeam.name} solved it! Answer: ${word} (+${state.currentItem.points} pts)`, "var(--green)");
           disableKeyboard();
           renderScoreboard();
-        } else if (!keepTurn) {
-          advanceTurn();
+        } else {
+          playCorrect();
+          if (!keepTurn) advanceTurn();
         }
       } else {
         activeTeam.wrongLetters += 1;
@@ -2636,8 +2948,10 @@
         }
         state.wrongCount++;
         document.getElementById("wrongCountText").textContent = String(state.wrongCount);
-        const part = document.getElementById(`hm-part-${state.wrongCount}`);
-        if (part) part.classList.add("visible");
+        renderHangmanState();
+        playWrong(state.wrongCount);
+        vibrateForWrongGuess(state.wrongCount);
+        if (state.wrongCount === 3) playKickAudio();
 
         if (state.wrongCount >= state.maxWrong) {
           state.roundOver = true;
@@ -2645,9 +2959,11 @@
           completeCurrentQuestion();
           recordRoundHistory(activeTeam.name, "Hanged");
           renderWord(true);
-          showBanner(`💀 Out of guesses! The answer was ${word}.`, "var(--red)");
+          playDrop();
+          showLossResult(word);
           disableKeyboard();
         } else {
+          if (state.wrongCount === state.maxWrong - 1) playNearDeathReaction();
           advanceTurn();
         }
       }
@@ -2700,6 +3016,92 @@
       if (!state.currentItem) return;
       state.completedWordIds.add(state.currentItem.id);
       updateHostWordOptions();
+    }
+
+    let dropAnimationFrame = 0;
+
+    function resetHangmanDrop() {
+      if (dropAnimationFrame) cancelAnimationFrame(dropAnimationFrame);
+      dropAnimationFrame = 0;
+      document.getElementById("hangmanFigure").removeAttribute("transform");
+      document.getElementById("trapdoor").removeAttribute("transform");
+    }
+
+    function animateHangmanDrop() {
+      resetHangmanDrop();
+      const figure = document.getElementById("hangmanFigure");
+      const trapdoor = document.getElementById("trapdoor");
+      const applyProgress = progress => {
+        const eased = progress * (2 - progress);
+        figure.setAttribute("transform", `translate(0 ${22 * eased}) rotate(${3 * eased} 155 78)`);
+        trapdoor.setAttribute("transform", `rotate(${32 * eased} 115 240)`);
+      };
+      if (document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        applyProgress(1);
+        return;
+      }
+
+      const startTime = Date.now();
+      const animate = () => {
+        const progress = Math.min((Date.now() - startTime) / 650, 1);
+        applyProgress(progress);
+        if (progress < 1) dropAnimationFrame = requestAnimationFrame(animate);
+        else dropAnimationFrame = 0;
+      };
+      dropAnimationFrame = requestAnimationFrame(animate);
+    }
+
+    function renderHangmanState() {
+      const wrong = state.wrongCount;
+      const svg = document.getElementById("hangmanSvg");
+      const stage = document.getElementById("hangmanStage");
+      const trapdoor = document.getElementById("trapdoor");
+      const caption = document.getElementById("hangmanCaption");
+      const isLost = wrong >= state.maxWrong;
+      const wasLost = stage.classList.contains("lost");
+      const visibleParts = [wrong >= 1, wrong >= 2, wrong >= 3, wrong >= 4, wrong >= 5, wrong >= 5];
+      visibleParts.forEach((visible, index) => {
+        document.getElementById(`hm-part-${index + 1}`).classList.toggle("visible", visible);
+      });
+
+      svg.classList.remove("expression-calm", "expression-nervous", "expression-panicked", "expression-dead");
+      if (isLost && !wasLost) animateHangmanDrop();
+      else if (!isLost && wasLost) resetHangmanDrop();
+      stage.classList.toggle("lost", isLost);
+      trapdoor.classList.toggle("open", isLost);
+      if (isLost) {
+        svg.classList.add("expression-dead");
+        caption.textContent = "AAAAAAHHHHHH! Check your signs...!";
+      } else if (wrong >= 5) {
+        svg.classList.add("expression-panicked");
+        caption.textContent = "One mistake left—do not drop me!";
+      } else if (wrong >= 3) {
+        svg.classList.add("expression-nervous");
+        caption.textContent = "I can hear the trapdoor hinges creaking...";
+      } else if (wrong >= 1) {
+        svg.classList.add("expression-calm");
+        caption.textContent = "Steady now. Think before guessing.";
+      } else {
+        caption.textContent = "Read the theorem carefully—every wrong letter tightens the rope.";
+      }
+    }
+
+    function showLossResult(word) {
+      const banner = document.getElementById("gameBanner");
+      banner.replaceChildren();
+      banner.className = "status-banner loss-result show";
+      const title = document.createElement("strong");
+      title.className = "loss-result-title";
+      title.textContent = `Trapdoor Dropped — ${word}`;
+      const explanation = document.createElement("span");
+      explanation.className = "loss-result-copy";
+      explanation.textContent = "No attempts remain. Review the revealed letters and try a new assigned question.";
+      const nextButton = document.createElement("button");
+      nextButton.type = "button";
+      nextButton.className = "btn-primary";
+      nextButton.textContent = "Next Round →";
+      nextButton.addEventListener("click", () => loadNextQuestion(state.diff, getCurrentRoleTeamIndex()));
+      banner.append(title, explanation, nextButton);
     }
 
     function revealAnswer() {
