@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Math Hangman</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & THEME VARIABLES (Dark & Light High Contrast)
+       ===================================================================== */
+    :root {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+
+      --red: #ef4444;
+      --red-dark: #dc2626;
+      --blue: #3b82f6;
+      --blue-dark: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #8b5cf6;
+      --grid-line: rgba(148, 163, 184, 0.08);
+      --ambient-glow: rgba(59, 130, 246, 0.16);
+
+      --shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.4), 0 6px 12px -4px rgba(0, 0, 0, 0.25);
+      --radius: 16px;
+      --font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg-body: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+      --grid-line: rgba(71, 85, 105, 0.08);
+      --ambient-glow: rgba(59, 130, 246, 0.08);
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 6px 10px -4px rgba(15, 23, 42, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font);
+      background-color: var(--bg-body);
+      background-image:
+        radial-gradient(ellipse at 50% 0%, var(--ambient-glow), transparent 55%),
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: auto, 36px 36px, 36px 36px;
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      line-height: 1.45;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* =====================================================================
+       TOP HEADER
+       ===================================================================== */
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge-frame {
+      display: block;
+      flex: 0 0 52px;
+      width: 52px;
+      height: 52px;
+      overflow: hidden;
+      border-radius: 13px;
+      background: #fff;
+      border: 1px solid #60a5fa;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+    }
+
+    .brand-badge {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: none;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .role-badge {
+      padding: 0.38rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+    }
+
+    .btn-header {
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      padding: 0.5rem 0.9rem;
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-header:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      padding: 0.7rem 1.25rem;
+      font-size: 0.98rem;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: var(--blue-dark);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      padding: 0.6rem 1rem;
+      font-size: 0.9rem;
+    }
+
+    .btn-secondary:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-red {
+      background: var(--red);
+      color: #fff;
+      padding: 0.6rem 1rem;
+      font-size: 0.9rem;
+    }
+
+    .btn-red:hover {
+      background: var(--red-dark);
+    }
+
+    .btn-host {
+      background: var(--purple);
+      color: #fff;
+      padding: 0.5rem 0.9rem;
+      font-size: 0.88rem;
+    }
+
+    /* =====================================================================
+       PERSISTENT SCOREBOARD STRIP (Shown during Game)
+       ===================================================================== */
+    .scoreboard-strip {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.6rem 1.25rem;
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+    }
+
+    .scoreboard-strip.show {
+      display: flex;
+    }
+
+    .team-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.45rem 1rem;
+      border-radius: 999px;
+      background: var(--bg-body);
+      border: 2px solid transparent;
+      font-size: 0.98rem;
+      transition: all 0.2s ease;
+    }
+
+    .team-pill.active-turn {
+      transform: scale(1.05);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+    }
+
+    .team-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .team-score-badge {
+      font-weight: 900;
+      font-size: 1.05rem;
+      background: var(--bg-surface-alt);
+      padding: 0.1rem 0.6rem;
+      border-radius: 999px;
+      min-width: 32px;
+      text-align: center;
+    }
+
+    .turn-indicator {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 900;
+      color: var(--amber);
+    }
+
+    /* =====================================================================
+       MAIN VIEWS
+       ===================================================================== */
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* =====================================================================
+       LOGIN SCREEN (3 SIGN-IN OPTIONS)
+       ===================================================================== */
+    .login-wrapper {
+      max-width: 920px;
+      margin: 1.5rem auto;
+      width: 100%;
+      position: relative;
+      z-index: 1;
+    }
+
+    #view-login {
+      --bg-body: #f4f8ff;
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #e7f1ff;
+      --text-main: #18365d;
+      --text-muted: #5d7390;
+      --border: #d3e2f5;
+      --blue: #3478df;
+      --blue-dark: #245fbe;
+      --grid-line: rgba(65, 119, 184, 0.09);
+      --ambient-glow: rgba(100, 164, 235, 0.2);
+      --math-watermark-color: rgba(52, 120, 223, 0.16);
+      --math-equation-accent: #3478df;
+      --math-equation-border: #d3e2f5;
+      --math-equation-surface: #ffffff;
+      --math-equation-text: #18365d;
+      --shadow: 0 12px 28px -10px rgba(43, 91, 151, 0.2);
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      min-height: calc(100vh - 64px);
+      padding: 1px 1.25rem 1.5rem;
+      overflow: hidden;
+      color: var(--text-main);
+      background-color: var(--bg-body);
+      background-image:
+        radial-gradient(ellipse at 50% 0%, var(--ambient-glow), transparent 58%),
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+        repeating-linear-gradient(45deg, transparent 0 34px, rgba(77, 137, 205, 0.035) 35px 36px, transparent 37px 68px);
+      background-size: auto, 32px 32px, 32px 32px, 136px 136px;
+    }
+
+    [data-theme="dark"] #view-login {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --border: #475569;
+      --blue: #60a5fa;
+      --blue-dark: #2563eb;
+      --grid-line: rgba(148, 163, 184, 0.1);
+      --ambient-glow: rgba(59, 130, 246, 0.18);
+      --math-watermark-color: rgba(147, 197, 253, 0.17);
+      --math-equation-accent: #93c5fd;
+      --math-equation-border: #475569;
+      --math-equation-surface: #1e293b;
+      --math-equation-text: #f8fafc;
+      --shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
+    }
+
+    [data-theme="dark"] #view-login .btn-primary {
+      background: #2563eb;
+    }
+
+    [data-theme="dark"] #view-login .btn-primary:hover {
+      background: #1d4ed8;
+    }
+
+    .math-watermarks {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .math-watermark {
+      position: absolute;
+      color: var(--math-watermark-color);
+      font-family: "Cambria Math", Cambria, Georgia, serif;
+      font-size: clamp(1.5rem, 3vw, 2.8rem);
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .math-watermark.small {
+      font-size: clamp(1.2rem, 2.2vw, 2rem);
+      font-weight: 500;
+    }
+
+    .math-watermark.large {
+      font-size: clamp(2rem, 4vw, 3.5rem);
+      font-weight: 700;
+    }
+
+    .math-watermark.infinity { top: 18%; left: 3.5%; }
+    .math-watermark.therefore { top: 12%; right: 4%; }
+    .math-watermark.not-equal { top: 51%; left: 5%; }
+    .math-watermark.integral { top: 48%; right: 5%; }
+    .math-watermark.root { bottom: 8%; left: 11%; }
+    .math-watermark.omega { right: 11%; bottom: 10%; }
+    .math-watermark.pi { top: 29%; left: 12%; }
+    .math-watermark.delta { top: 29%; right: 12%; }
+    .math-watermark.summation { top: 39%; left: 3%; }
+    .math-watermark.theta { top: 38%; right: 3%; }
+    .math-watermark.nabla { top: 67%; left: 4%; }
+    .math-watermark.lambda { top: 66%; right: 4%; }
+    .math-watermark.partial { top: 82%; left: 5%; }
+    .math-watermark.approx { top: 82%; right: 5%; }
+    .math-watermark.forall { top: 91%; left: 18%; }
+    .math-watermark.exists { top: 91%; right: 18%; }
+    .math-watermark.plus-minus { top: 7%; left: 19%; }
+    .math-watermark.angle { top: 7%; right: 19%; }
+
+    body:has(#view-login.active) .topbar {
+      --bg-surface: #ffffff;
+      --bg-surface-alt: #e7f1ff;
+      --text-main: #18365d;
+      --border: #d3e2f5;
+      --shadow: 0 5px 20px rgba(43, 91, 151, 0.1);
+      color: var(--text-main);
+    }
+
+    [data-theme="dark"] body:has(#view-login.active) .topbar {
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #334155;
+      --text-main: #f8fafc;
+      --border: #475569;
+      --shadow: 0 5px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    body:has(#view-login.active) main {
+      max-width: none;
+      padding: 0;
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.8rem;
+      margin-bottom: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg-surface);
+      color: var(--blue);
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .hero-kicker::before {
+      content: "∑";
+      font-family: Georgia, serif;
+      font-size: 1rem;
+    }
+
+    .login-header h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.4rem;
+    }
+
+    .login-header h1 span {
+      color: var(--blue);
+    }
+
+    .login-header p {
+      color: var(--text-muted);
+      font-size: clamp(1rem, 2vw, 1.15rem);
+    }
+
+    .equation-ribbon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin: 1.15rem auto 0;
+      color: var(--text-muted);
+      font-family: "Cambria Math", Cambria, Georgia, serif;
+      font-size: 1rem;
+    }
+
+    .equation-ribbon > span {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.12rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid var(--math-equation-border);
+      border-radius: 9px;
+      background: var(--math-equation-surface);
+      color: var(--math-equation-text);
+      box-shadow: var(--shadow);
+    }
+
+    .equation-formula {
+      font-size: 0.96rem;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .equation-ribbon .equation-symbol {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--math-equation-accent);
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.8rem;
+      margin-bottom: 1.25rem;
+      align-items: stretch;
+    }
+
+    .role-card {
+      --role-accent: var(--blue);
+      --role-tint: rgba(52, 120, 223, 0.1);
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.4rem;
+      min-height: 190px;
+      overflow: hidden;
+      background-color: var(--bg-surface);
+      background-image:
+        radial-gradient(circle at 100% 0%, var(--role-tint) 0 74px, transparent 75px),
+        repeating-linear-gradient(135deg, transparent 0 26px, rgba(71, 132, 198, 0.035) 27px 28px, transparent 29px 54px);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--role-accent);
+      border-radius: 18px;
+      padding: 0.85rem 1rem 0.95rem;
+      text-align: left;
+      color: var(--text-main);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .role-card[data-role="team1"] {
+      --role-accent: #e25569;
+      --role-tint: rgba(226, 85, 105, 0.1);
+      border-top-color: var(--role-accent);
+    }
+
+    .role-card[data-role="team2"] {
+      --role-accent: #3478df;
+      --role-tint: rgba(52, 120, 223, 0.12);
+      background-image:
+        radial-gradient(circle at 0% 100%, var(--role-tint) 0 82px, transparent 83px),
+        repeating-linear-gradient(45deg, transparent 0 26px, rgba(71, 132, 198, 0.035) 27px 28px, transparent 29px 54px);
+      border-top-color: var(--role-accent);
+    }
+
+    .role-card[data-role="host"] {
+      --role-accent: #7358c8;
+      --role-tint: rgba(115, 88, 200, 0.1);
+      border: 2px dashed rgba(115, 88, 200, 0.55);
+      border-top: 4px solid var(--role-accent);
+    }
+
+    .role-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 16px 30px -12px rgba(43, 91, 151, 0.28);
+    }
+
+    .role-card.selected[data-role="team1"] {
+      border-color: #e25569;
+      box-shadow: 0 0 0 3px rgba(226, 85, 105, 0.16), var(--shadow);
+    }
+
+    .role-card.selected[data-role="team2"] {
+      border-color: #3478df;
+      box-shadow: 0 0 0 3px rgba(52, 120, 223, 0.18), var(--shadow);
+    }
+
+    .role-card.selected[data-role="host"] {
+      border-color: #7358c8;
+      box-shadow: 0 0 0 3px rgba(115, 88, 200, 0.16), var(--shadow);
+    }
+
+    .role-icon {
+      width: 50px;
+      height: 50px;
+      display: grid;
+      place-items: center;
+      margin: 0.25rem 0 0.15rem;
+      border: 1px solid color-mix(in srgb, var(--role-accent) 26%, white);
+      border-radius: 50%;
+      background: var(--bg-surface-alt);
+      color: var(--role-accent);
+      font-family: "Cambria Math", Cambria, Georgia, serif;
+      font-size: 2rem;
+      font-weight: 800;
+      box-shadow: 0 5px 14px var(--role-tint);
+    }
+
+    .role-card[data-role="team2"] .role-icon {
+      position: relative;
+      border-radius: 12px;
+      transform: rotate(45deg);
+    }
+
+    .role-card[data-role="team2"] .role-icon span {
+      transform: rotate(-45deg);
+    }
+
+    .role-card[data-role="team2"] .role-icon::after {
+      content: "";
+      position: absolute;
+      width: 1px;
+      height: 32px;
+      background: rgba(52, 120, 223, 0.35);
+    }
+
+    .role-card[data-role="host"] .role-icon {
+      border-radius: 15px 15px 15px 5px;
+      border-style: dashed;
+    }
+
+    .role-card h2 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .role-card p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .role-index {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      color: var(--role-accent);
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+    }
+
+    .role-caption {
+      color: var(--role-accent);
+      font-size: 0.66rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 620px) {
+      .role-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+      }
+
+      .role-card {
+        min-height: 172px;
+        gap: 0.3rem;
+        padding: 0.7rem;
+      }
+
+      .role-icon {
+        width: 42px;
+        height: 42px;
+        font-size: 1.65rem;
+      }
+
+      .role-card[data-role="team2"] .role-icon::after {
+        height: 28px;
+      }
+
+      .role-card h2 {
+        font-size: 1.1rem;
+      }
+
+      .role-card p {
+        font-size: 0.78rem;
+      }
+
+      .role-index {
+        top: 0.7rem;
+        right: 0.7rem;
+        font-size: 0.6rem;
+      }
+
+      .role-caption {
+        font-size: 0.58rem;
+        letter-spacing: 0.07em;
+      }
+
+      .role-card[data-role="host"] {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 46px minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        align-items: center;
+        column-gap: 0.75rem;
+        row-gap: 0.1rem;
+        min-height: 92px;
+        padding: 0.65rem 4.5rem 0.65rem 0.8rem;
+      }
+
+      .role-card[data-role="host"] .role-icon {
+        grid-column: 1;
+        grid-row: 1 / 4;
+        width: 42px;
+        height: 42px;
+        margin: 0;
+      }
+
+      .role-card[data-role="host"] .role-caption {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: end;
+      }
+
+      .role-card[data-role="host"] h2 {
+        grid-column: 2;
+        grid-row: 2;
+      }
+
+      .role-card[data-role="host"] p {
+        grid-column: 2;
+        grid-row: 3;
+        align-self: start;
+      }
+    }
+
+    .login-form-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      box-shadow: var(--shadow);
+      width: 100%;
+    }
+
+    .login-modal {
+      width: min(560px, calc(100% - 2rem));
+      max-width: 560px;
+      max-height: calc(100vh - 2rem);
+      overflow-y: auto;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+    }
+
+    .login-modal[open] {
+      margin: auto;
+    }
+
+    .login-modal::backdrop {
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(4px);
+    }
+
+    .login-form-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .login-form-card h3 {
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+
+    .login-modal-close {
+      display: grid;
+      place-items: center;
+      flex: 0 0 36px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      font-size: 1.1rem;
+    }
+
+    .login-form-card .sub {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .form-field {
+      margin-bottom: 1.1rem;
+    }
+
+    .form-field label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+      color: var(--text-muted);
+    }
+
+    .text-input {
+      width: 100%;
+      background: var(--bg-body);
+      border: 2px solid var(--border);
+      color: var(--text-main);
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--blue);
+    }
+
+    .slot-confirm {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.7rem 0.9rem;
+      border-radius: 10px;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+    }
+
+    /* =====================================================================
+       MATH HANGMAN GAME VIEW
+       ===================================================================== */
+    .control-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.85rem 1.1rem;
+      margin-bottom: 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      box-shadow: var(--shadow);
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.25rem;
+      gap: 0.2rem;
+    }
+
+    .seg-btn {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.42rem 0.85rem;
+      font-size: 0.88rem;
+      border-radius: 8px;
+    }
+
+    .seg-btn.active {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .toggle-label input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--blue);
+    }
+
+    .status-banner {
+      padding: 0.95rem 1.25rem;
+      border-radius: var(--radius);
+      font-weight: 800;
+      font-size: 1.15rem;
+      text-align: center;
+      margin-bottom: 1rem;
+      display: none;
+      animation: popIn 0.28s ease;
+    }
+
+    .status-banner.show {
+      display: block;
+    }
+
+    .hangman-layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .hangman-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hangman-stage {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .hangman-svg {
+      width: 100%;
+      max-width: 230px;
+      height: auto;
+      margin: 0 auto;
+      display: block;
+    }
+
+    .hm-part {
+      stroke: var(--text-main);
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+    }
+
+    .hm-body-part {
+      stroke: var(--red);
+      stroke-width: 5;
+      stroke-linecap: round;
+      fill: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .hm-body-part.visible {
+      opacity: 1;
+    }
+
+    .hangman-playarea {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .clue-card {
+      background: var(--bg-body);
+      border-left: 5px solid var(--amber);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+    }
+
+    .clue-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 800;
+      color: var(--amber);
+      margin-bottom: 0.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .clue-text {
+      font-size: clamp(1.1rem, 2.2vw, 1.4rem);
+      font-weight: 700;
+    }
+
+    .word-display {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0;
+      min-height: 76px;
+    }
+
+    .letter-slot {
+      width: clamp(34px, 5vw, 52px);
+      height: clamp(44px, 6vw, 62px);
+      border-bottom: 4px solid var(--text-muted);
+      display: grid;
+      place-items: center;
+      font-size: clamp(1.4rem, 3vw, 2.15rem);
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .letter-slot.revealed {
+      border-bottom-color: var(--green);
+      animation: popIn 0.2s ease;
+    }
+
+    .letter-slot.missed-reveal {
+      border-bottom-color: var(--red);
+      color: var(--red);
+    }
+
+    .keyboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
+      gap: 0.5rem;
+      max-width: 780px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .key-btn {
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      padding: 0.8rem 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .key-btn:hover:not(:disabled) {
+      background: var(--blue);
+      color: #fff;
+      transform: translateY(-2px);
+    }
+
+    .key-btn.correct {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+      opacity: 1;
+    }
+
+    .key-btn.wrong {
+      background: var(--red);
+      color: #fff;
+      border-color: var(--red);
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+
+    .hm-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    /* =====================================================================
+       HOST CONTROLS MODAL
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      place-items: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: var(--shadow);
+      animation: popIn 0.2s ease;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .modal-header h3 {
+      font-size: 1.3rem;
+      font-weight: 800;
+    }
+
+    .host-team-row {
+      display: grid;
+      grid-template-columns: 16px 1fr auto auto auto;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .host-team-row input {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .score-adj-btn {
+      background: var(--bg-surface-alt);
+      color: var(--text-main);
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      border-radius: 8px;
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+    }
+
+    /* =====================================================================
+       LOGIN ERROR & HOST DASHBOARD / TEAM PROGRESS
+       ===================================================================== */
+    .login-error {
+      color: var(--red);
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-top: 0.45rem;
+      display: none;
+    }
+
+    .login-error.show {
+      display: block;
+    }
+
+    .helper-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+      display: none;
+    }
+
+    .helper-note.show {
+      display: block;
+    }
+
+    .host-dashboard {
+      margin-top: 1.5rem;
+      background: var(--bg-surface);
+      border: 2px solid var(--purple);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      display: none;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .host-dashboard.show {
+      display: flex;
+    }
+
+    .host-dash-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+    }
+
+    .host-dash-header h2 {
+      font-size: 1.35rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .progress-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+
+    .progress-card {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.15rem;
+    }
+
+    .progress-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.85rem;
+    }
+
+    .progress-card-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.12rem;
+      font-weight: 800;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 0;
+    }
+
+    .stat-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.55rem 0.45rem;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 900;
+      line-height: 1.1;
+    }
+
+    .stat-lbl {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 0.2rem;
+    }
+
+    .progress-bar-wrap {
+      margin-top: 0.35rem;
+    }
+
+    .progress-bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+    }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 10px;
+      background: var(--bg-surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .history-wrap {
+      background: var(--bg-body);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+    }
+
+    .history-wrap h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-bottom: 0.65rem;
+    }
+
+    .history-scroll {
+      max-height: 240px;
+      overflow-y: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+
+    .history-table th,
+    .history-table td {
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .history-table th {
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      position: sticky;
+      top: 0;
+    }
+
+    .res-badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .res-badge.solved { background: var(--green); }
+    .res-badge.hanged { background: var(--red); }
+
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      border: 2px solid var(--blue);
+      padding: 0.7rem 1.3rem;
+      border-radius: 999px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 120;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== TOP HEADER ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge-frame">
+        <img class="brand-badge" src="image.jpg (2).png" alt="Math Hangman logo" width="52" height="52" />
+      </span>
+      <span>Math Hangman</span>
+    </div>
+
+    <div class="top-actions">
+      <span class="role-badge" id="headerRoleBadge" style="display:none;"></span>
+      <button class="btn-host" id="hostControlsBtn" style="display:none;">⚙️ Host Controls</button>
+      <button class="btn-header" id="switchRoleBtn" style="display:none;">↩ Switch Role / Logout</button>
+      <button class="btn-header" id="themeToggleBtn" title="Toggle Dark/Light Mode">☀️ Light Mode</button>
+    </div>
+  </header>
+
+  <!-- ===================== PERSISTENT SCOREBOARD ===================== -->
+  <section class="scoreboard-strip" id="scoreboardStrip" aria-label="Team scoreboard">
+    <!-- Rendered dynamically -->
+  </section>
+
+  <!-- ===================== MAIN CONTENT ===================== -->
+  <main>
+
+    <!-- VIEW 1: LOGIN SCREEN (3 SIGN-IN OPTIONS) -->
+    <section id="view-login" class="view active">
+      <div class="math-watermarks" aria-hidden="true">
+        <span class="math-watermark infinity">∞</span>
+        <span class="math-watermark therefore">∴</span>
+        <span class="math-watermark not-equal">≠</span>
+        <span class="math-watermark integral">∫</span>
+        <span class="math-watermark root">√x</span>
+        <span class="math-watermark omega">Ω</span>
+        <span class="math-watermark pi small">π</span>
+        <span class="math-watermark delta small">Δ</span>
+        <span class="math-watermark summation large">∑</span>
+        <span class="math-watermark theta large">θ</span>
+        <span class="math-watermark nabla small">∇</span>
+        <span class="math-watermark lambda small">λ</span>
+        <span class="math-watermark partial small">∂</span>
+        <span class="math-watermark approx small">≈</span>
+        <span class="math-watermark forall small">∀</span>
+        <span class="math-watermark exists small">∃</span>
+        <span class="math-watermark plus-minus small">±</span>
+        <span class="math-watermark angle small">∠</span>
+      </div>
+      <div class="login-wrapper">
+        <div class="login-header">
+          <div class="hero-kicker">NMD'26 - HANGMAN</div>
+          <h1>Welcome to <span>Math Hangman</span></h1>
+          <p>Think in patterns. Guess with purpose. Save the word.</p>
+          <div class="equation-ribbon" aria-label="Euler's identity">
+            <span title="Euler's identity">
+              <strong class="equation-formula">e<sup>iπ</sup> + 1 = 0</strong>
+            </span>
+          </div>
+        </div>
+
+        <div class="role-grid" role="tablist" aria-label="Sign-in options">
+          <button type="button" class="role-card selected" data-role="team1" id="card-team1">
+            <span class="role-index">01 / α</span>
+            <div class="role-icon" aria-hidden="true"><span>α</span></div>
+            <span class="role-caption">First move · vector</span>
+            <h2>Team 1</h2>
+            <p>Take the first move and solve the clues.</p>
+          </button>
+
+          <button type="button" class="role-card" data-role="team2" id="card-team2">
+            <span class="role-index">02 / β</span>
+            <div class="role-icon" aria-hidden="true"><span>β</span></div>
+            <span class="role-caption">Mirror move · symmetry</span>
+            <h2>Team 2</h2>
+            <p>Reflect the challenge and claim points.</p>
+          </button>
+
+          <button type="button" class="role-card" data-role="host" id="card-host">
+            <span class="role-index">Σ / 03</span>
+            <div class="role-icon" aria-hidden="true"><span>∑</span></div>
+            <span class="role-caption">Game master · control</span>
+            <h2>Host</h2>
+            <p>Manage teams, rounds, scores and answers.</p>
+          </button>
+        </div>
+
+        <dialog class="login-modal" id="loginModal" aria-labelledby="loginFormTitle">
+          <form class="login-form-card" id="loginForm">
+            <div class="login-form-heading">
+              <h3 id="loginFormTitle">Sign in as Team 1</h3>
+              <button type="button" class="login-modal-close" id="closeLoginModalBtn" aria-label="Close sign-in form">✕</button>
+            </div>
+            <p class="sub" id="loginFormSub">Enter your team name below to enter the Math Hangman arena.</p>
+
+            <div class="slot-confirm" id="slotConfirm">
+              <span class="team-dot" id="slotDot" style="background:var(--red);"></span>
+              <span id="slotConfirmText">Selected Slot: Team 1 (Red)</span>
+            </div>
+
+            <div class="form-field">
+              <label for="loginNameInput" id="loginNameLabel">Team Name</label>
+              <input
+                type="text"
+                id="loginNameInput"
+                class="text-input"
+                placeholder="e.g., Alpha Squad"
+                maxlength="24"
+                autocomplete="off"
+              />
+              <div class="login-error" id="loginError"></div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="loginSubmitBtn" style="width:100%; padding:0.9rem; font-size:1.08rem;">
+              Enter Game as Team 1 →
+            </button>
+          </form>
+        </dialog>
+      </div>
+    </section>
+
+    <!-- VIEW 2: MATH HANGMAN GAME -->
+    <section id="view-game" class="view">
+      <!-- TEAM PLAY AREA (Hidden when logged in as Host) -->
+      <div id="gamePlayContainer">
+      <div class="control-bar">
+        <div class="control-group">
+          <span style="font-size:0.85rem; color:var(--text-muted); font-weight:700;">Difficulty:</span>
+          <div class="seg-control" id="diffControl">
+            <button class="seg-btn active" data-diff="easy">Easy</button>
+            <button class="seg-btn" data-diff="medium">Medium</button>
+            <button class="seg-btn" data-diff="hard">Hard</button>
+            <button class="seg-btn" data-diff="all">All</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="toggle-label">
+            <input type="checkbox" id="keepTurnToggle" checked />
+            Keep turn on correct letter
+          </label>
+          <button class="btn-secondary" id="switchTurnBtn">⇄ Switch Turn</button>
+          <button class="btn-secondary" id="resetRoundBtn">↺ Reset Round</button>
+          <button class="btn-primary" style="padding:0.6rem 1.05rem; font-size:0.92rem;" id="nextQuestionBtn">Next Question →</button>
+        </div>
+      </div>
+
+      <div id="gameBanner" class="status-banner"></div>
+
+      <div class="hangman-layout">
+        <!-- SVG Hangman Stage -->
+        <aside class="hangman-stage">
+          <svg class="hangman-svg" viewBox="0 0 240 260" aria-label="Hangman drawing">
+            <line class="hm-part" x1="20" y1="240" x2="220" y2="240" />
+            <line class="hm-part" x1="65" y1="240" x2="65" y2="25" />
+            <line class="hm-part" x1="65" y1="25" x2="155" y2="25" />
+            <line class="hm-part" x1="155" y1="25" x2="155" y2="55" />
+            <!-- 6 Body Parts -->
+            <circle class="hm-body-part" id="hm-part-1" cx="155" cy="78" r="22" />
+            <line class="hm-body-part" id="hm-part-2" x1="155" y1="100" x2="155" y2="165" />
+            <line class="hm-body-part" id="hm-part-3" x1="155" y1="115" x2="122" y2="145" />
+            <line class="hm-body-part" id="hm-part-4" x1="155" y1="115" x2="188" y2="145" />
+            <line class="hm-body-part" id="hm-part-5" x1="155" y1="165" x2="128" y2="210" />
+            <line class="hm-body-part" id="hm-part-6" x1="155" y1="165" x2="182" y2="210" />
+          </svg>
+          <p style="margin-top:0.75rem; font-weight:800; font-size:1.1rem;">
+            Wrong Guesses: <span id="wrongCountText" style="color:var(--red);">0</span> / 6
+          </p>
+          <p id="turnBadgeText" style="margin-top:0.35rem; font-size:0.95rem; color:var(--text-muted); font-weight:700;"></p>
+        </aside>
+
+        <!-- Clue, Word Slots & Keyboard -->
+        <div class="hangman-playarea">
+          <div class="clue-card">
+            <div class="clue-label">
+              <span>💡 Question / Clue (<span id="clueDiffTag">EASY</span>)</span>
+              <button class="btn-secondary" id="toggleClueBtn" style="padding:0.2rem 0.6rem; font-size:0.74rem;">Hide Clue</button>
+            </div>
+            <div class="clue-text" id="clueText">Loading question...</div>
+          </div>
+
+          <div class="word-display" id="wordDisplay" aria-live="polite"></div>
+
+          <div class="keyboard" id="keyboard" aria-label="Alphabet keyboard"></div>
+
+          <div class="hm-meta">
+            <span id="progressText">Played 0 / 10 in Easy</span>
+            <span>Tip: You can also type letters on your physical keyboard!</span>
+          </div>
+        </div>
+      </div>
+      </div> <!-- /#gamePlayContainer -->
+
+      <!-- HOST DASHBOARD & TEAM PROGRESS (Only visible when logged in as Host) -->
+      <section class="host-dashboard" id="hostDashboard" aria-label="Host Dashboard and Team Progress">
+        <div class="host-dash-header">
+          <h2>👑 Host Dashboard &amp; Team Progress</h2>
+          <button type="button" class="btn-secondary" id="dashOpenControlsBtn">⚙️ Manage Settings</button>
+        </div>
+
+        <div class="progress-grid" id="teamProgressGrid">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <div class="history-wrap">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.65rem; flex-wrap:wrap;">
+            <h3 style="margin-bottom:0;">📜 Round History</h3>
+            <button type="button" class="btn-red" id="clearHistoryBtn" style="padding:0.38rem 0.8rem; font-size:0.8rem;">🗑 Clear History</button>
+          </div>
+          <div class="history-scroll">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Word</th>
+                  <th>Difficulty</th>
+                  <th>Team</th>
+                  <th>Result</th>
+                  <th>Wrong</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="roundHistoryBody">
+                <tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1rem;">No completed rounds yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+
+  </main>
+
+  <!-- ===================== HOST CONTROLS MODAL ===================== -->
+  <div class="modal-backdrop" id="hostModal" role="dialog" aria-modal="true" aria-labelledby="hostModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="hostModalTitle">👑 Host Controls</h3>
+        <button class="btn-secondary" id="closeHostModalBtn" style="padding:0.3rem 0.65rem;">✕</button>
+      </div>
+
+      <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:0.9rem;">
+        Rename teams, adjust scores, customize the required Host name, reveal the current answer, or jump to a specific word.
+      </p>
+
+      <!-- Team 1 Row -->
+      <div class="host-team-row">
+        <span class="team-dot" style="background:var(--red);"></span>
+        <input type="text" id="hostT1Name" maxlength="24" aria-label="Team 1 name" />
+        <button type="button" class="score-adj-btn" onclick="adjustScore(0, -1)" title="Minus 1">−</button>
+        <strong id="hostT1Score" style="min-width:26px; text-align:center;">0</strong>
+        <button type="button" class="score-adj-btn" onclick="adjustScore(0, 1)" title="Plus 1">+</button>
+      </div>
+
+      <!-- Team 2 Row -->
+      <div class="host-team-row">
+        <span class="team-dot" style="background:var(--blue);"></span>
+        <input type="text" id="hostT2Name" maxlength="24" aria-label="Team 2 name" />
+        <button type="button" class="score-adj-btn" onclick="adjustScore(1, -1)" title="Minus 1">−</button>
+        <strong id="hostT2Score" style="min-width:26px; text-align:center;">0</strong>
+        <button type="button" class="score-adj-btn" onclick="adjustScore(1, 1)" title="Plus 1">+</button>
+      </div>
+
+      <div class="form-field" style="margin-top:0.9rem;">
+        <label for="hostRequiredNameInput">Required Host Login Name:</label>
+        <input type="text" id="hostRequiredNameInput" class="text-input" maxlength="24" placeholder="HOST" style="padding:0.55rem 0.75rem;" />
+      </div>
+
+      <div class="form-field" style="margin-top:0.8rem;">
+        <label for="hostWordSelect">Jump to Specific Word / Question:</label>
+        <div style="display:flex; gap:0.5rem;">
+          <select id="hostWordSelect" class="text-input" style="padding:0.55rem 0.75rem;"></select>
+          <button type="button" class="btn-secondary" id="hostJumpWordBtn">Load</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-red" id="hostRevealAnswerBtn" style="margin-right:auto;">Reveal Answer</button>
+        <button type="button" class="btn-red" id="hostResetAllBtn">Reset All Progress</button>
+        <button type="button" class="btn-secondary" id="hostResetScoresBtn">Reset Scores</button>
+        <button type="button" class="btn-primary" id="hostSaveBtn" style="padding:0.6rem 1.15rem;">Save &amp; Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TOAST ===================== -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* =====================================================================
+       EXACT 30 QUESTIONS & ANSWERS FROM PDF
+       ===================================================================== */
+    const QUESTIONS = {
+      easy: [
+        { word: "SUBTRACTION", clue: "What is found by comparing numbers?", diff: "easy" },
+        { word: "ALGORITHM", clue: "What is a step-by-step math plan to find an answer to a problem?", diff: "easy" },
+        { word: "TALLY", clue: "What is used to record data in a table or chart?", diff: "easy" },
+        { word: "ANGLE", clue: "What is formed when two rays share the same starting point?", diff: "easy" },
+        { word: "RATIO", clue: "What compares two quantities using division or a colon?", diff: "easy" },
+        { word: "ORIGIN", clue: "What is located at (0,0)?", diff: "easy" },
+        { word: "SCALAR", clue: "What is a plain number that has size, but no direction?", diff: "easy" },
+        { word: "PLANE", clue: "What is a flat, endless 2D surface with no thickness?", diff: "easy" },
+        { word: "SLOPE", clue: "What tells you how steep a straight line climbs or drops?", diff: "easy" },
+        { word: "LIMIT", clue: "The value a function gets close to as you approach a point", diff: "easy" }
+      ],
+      medium: [
+        { word: "QUOTIENT", clue: "The final result when one number is divided by another", diff: "medium" },
+        { word: "EXPONENT", clue: "The tiny raised number telling you how many times to multiply", diff: "medium" },
+        { word: "RADIAN", clue: "A way to measure angles using arc length and radius", diff: "medium" },
+        { word: "AXIOM", clue: "A basic rule accepted as true without needing a proof", diff: "medium" },
+        { word: "VECTOR", clue: "Arrows that carry both a magnitude and a direction", diff: "medium" },
+        { word: "ELLIPSE", clue: "A stretched-out circle shaped like a planetary orbit", diff: "medium" },
+        { word: "PRODUCT", clue: "The answer you get when multiplying numbers together", diff: "medium" },
+        { word: "SEQUENCE", clue: "An ordered list of numbers that follows a pattern", diff: "medium" },
+        { word: "RHOMBUS", clue: "A diamond-like four-sided shape with all sides equal", diff: "medium" },
+        { word: "FUNCTION", clue: "A rule that pairs each input with exactly one output", diff: "medium" }
+      ],
+      hard: [
+        { word: "DERIVATIVE", clue: "Measures how fast something is changing at a single instant", diff: "hard" },
+        { word: "FIBONACCI", clue: "A famous sequence where each term is the sum of the two before it", diff: "hard" },
+        { word: "POLYNOMIAL", clue: "An expression built from variables, constants, and whole-number powers", diff: "hard" },
+        { word: "CONGRUENT", clue: "Shapes that have the exact same size and shape", diff: "hard" },
+        { word: "EXPONENTIAL", clue: "Rapid growth where the variable sits in the power", diff: "hard" },
+        { word: "DETERMINANT", clue: "A single number computed from a square matrix to test invertibility", diff: "hard" },
+        { word: "HYPERBOLA", clue: "A curve with two open mirror-image branches moving away from each other", diff: "hard" },
+        { word: "COEFFICIENT", clue: "The number sitting right in front of a variable", diff: "hard" },
+        { word: "DEVIATION", clue: "How far a data point strays from the average", diff: "hard" },
+        { word: "QUADRATIC", clue: "An equation where the highest power of the variable is 2", diff: "hard" }
+      ]
+    };
+
+    const ALL_QUESTIONS = [...QUESTIONS.easy, ...QUESTIONS.medium, ...QUESTIONS.hard];
+
+    /* =====================================================================
+       HELPERS & THEME
+       ===================================================================== */
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    /* =====================================================================
+       APP STATE & LOCALSTORAGE PERSISTENCE
+       ===================================================================== */
+    const STORAGE_KEY = "math_hangman_state_v1";
+
+    const state = {
+      selectedLoginRole: "team1", // 'team1' | 'team2' | 'host'
+      currentRole: null,          // null until signed in
+      requiredHostName: "HOST",
+      teams: [
+        { name: "Team 1", color: "#ef4444", score: 0, wins: 0, losses: 0, correctLetters: 0, wrongLetters: 0 },
+        { name: "Team 2", color: "#3b82f6", score: 0, wins: 0, losses: 0, correctLetters: 0, wrongLetters: 0 }
+      ],
+      roundHistory: [],
+      activeTurnIndex: 0, // 0 = Team 1, 1 = Team 2
+
+      // Hangman
+      diff: "easy",
+      currentItem: null,
+      guessed: new Set(),
+      wrongCount: 0,
+      maxWrong: 6,
+      roundOver: false,
+      clueVisible: true,
+      played: { easy: new Set(), medium: new Set(), hard: new Set(), all: new Set() }
+    };
+
+    function saveState() {
+      try {
+        const data = {
+          requiredHostName: state.requiredHostName,
+          teams: state.teams,
+          roundHistory: state.roundHistory,
+          activeTurnIndex: state.activeTurnIndex,
+          theme: document.documentElement.getAttribute("data-theme") || "dark"
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (err) {
+        console.warn("Could not save to localStorage:", err);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.requiredHostName) state.requiredHostName = String(data.requiredHostName);
+        if (Array.isArray(data.teams) && data.teams.length === 2) {
+          state.teams = state.teams.map((def, i) => ({
+            ...def,
+            ...data.teams[i]
+          }));
+        }
+        if (Array.isArray(data.roundHistory)) state.roundHistory = data.roundHistory;
+        if (data.activeTurnIndex === 0 || data.activeTurnIndex === 1) state.activeTurnIndex = data.activeTurnIndex;
+        if (data.theme === "light" || data.theme === "dark") {
+          document.documentElement.setAttribute("data-theme", data.theme);
+          themeToggleBtn.textContent = data.theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode";
+        }
+      } catch (err) {
+        console.warn("Could not load from localStorage:", err);
+      }
+    }
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    themeToggleBtn.addEventListener("click", () => {
+      const html = document.documentElement;
+      const isDark = html.getAttribute("data-theme") === "dark";
+      html.setAttribute("data-theme", isDark ? "light" : "dark");
+      themeToggleBtn.textContent = isDark ? "🌙 Dark Mode" : "☀️ Light Mode";
+      saveState();
+    });
+
+    /* =====================================================================
+       LOGIN SCREEN LOGIC (3 OPTIONS + HOST VALIDATION)
+       ===================================================================== */
+    const loginMeta = {
+      team1: {
+        title: "Sign in as Team 1",
+        sub: "Enter your team name below to enter the Math Hangman arena.",
+        slot: "Selected Slot: Team 1 (Red)",
+        dot: "var(--red)",
+        label: "Team Name",
+        placeholder: "e.g., Alpha Squad",
+        btn: "Enter Game as Team 1 →"
+      },
+      team2: {
+        title: "Sign in as Team 2",
+        sub: "Enter your team name below to enter the Math Hangman arena.",
+        slot: "Selected Slot: Team 2 (Blue)",
+        dot: "var(--blue)",
+        label: "Team Name",
+        placeholder: "e.g., Beta Minds",
+        btn: "Enter Game as Team 2 →"
+      },
+      host: {
+        title: "Sign in as Host",
+        sub: "Open the game dashboard and manage the round.",
+        slot: "Selected Slot: Host / Game Master",
+        dot: "var(--purple)",
+        label: "Host Name",
+        placeholder: "Enter host name",
+        btn: "Enter Game as Host →"
+      }
+    };
+
+    const loginErrorEl = document.getElementById("loginError");
+    const loginModal = document.getElementById("loginModal");
+
+    function closeLoginModal() {
+      if (loginModal.open) loginModal.close();
+    }
+
+    document.querySelectorAll(".role-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const role = card.dataset.role;
+        state.selectedLoginRole = role;
+        document.querySelectorAll(".role-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+
+        const info = loginMeta[role];
+        document.getElementById("loginFormTitle").textContent = info.title;
+        document.getElementById("loginFormSub").textContent = info.sub;
+        document.getElementById("slotConfirmText").textContent = info.slot;
+        document.getElementById("slotDot").style.background = info.dot;
+        document.getElementById("loginNameLabel").textContent = info.label;
+        document.getElementById("loginNameInput").placeholder = info.placeholder;
+        document.getElementById("loginSubmitBtn").textContent = info.btn;
+        document.getElementById("loginNameInput").value = "";
+        loginErrorEl.classList.remove("show");
+        loginModal.showModal();
+        document.getElementById("loginNameInput").focus();
+      });
+    });
+
+    document.getElementById("closeLoginModalBtn").addEventListener("click", closeLoginModal);
+    loginModal.addEventListener("click", e => {
+      if (e.target === loginModal) closeLoginModal();
+    });
+    loginModal.addEventListener("cancel", e => {
+      e.preventDefault();
+      closeLoginModal();
+    });
+    window.addEventListener("keydown", e => {
+      if (e.key === "Escape" && loginModal.open) {
+        e.preventDefault();
+        closeLoginModal();
+      }
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const role = state.selectedLoginRole;
+      const entered = document.getElementById("loginNameInput").value.trim();
+      loginErrorEl.classList.remove("show");
+
+      if (role === "team1") {
+        state.teams[0].name = entered || state.teams[0].name || "Team 1";
+        state.currentRole = "team1";
+        state.activeTurnIndex = 0;
+        saveState();
+      } else if (role === "team2") {
+        state.teams[1].name = entered || state.teams[1].name || "Team 2";
+        state.currentRole = "team2";
+        state.activeTurnIndex = 1;
+        saveState();
+      } else {
+        if (!entered || entered.toUpperCase() !== state.requiredHostName.trim().toUpperCase()) {
+          loginErrorEl.textContent = "Host name not recognized. Please try again.";
+          loginErrorEl.classList.add("show");
+          document.getElementById("loginNameInput").focus();
+          return;
+        }
+        state.currentRole = "host";
+      }
+
+      enterGameScreen();
+    });
+
+    function enterGameScreen() {
+      closeLoginModal();
+      document.getElementById("view-login").classList.remove("active");
+      document.getElementById("view-game").classList.add("active");
+      document.getElementById("scoreboardStrip").classList.add("show");
+      document.getElementById("switchRoleBtn").style.display = "inline-flex";
+
+      const badge = document.getElementById("headerRoleBadge");
+      badge.style.display = "inline-flex";
+
+      const hostBtn = document.getElementById("hostControlsBtn");
+      const hostDashboard = document.getElementById("hostDashboard");
+      const gamePlayContainer = document.getElementById("gamePlayContainer");
+      if (state.currentRole === "host") {
+        badge.innerHTML = `👑 ${escapeHtml(state.requiredHostName)} (Host)`;
+        hostBtn.style.display = "inline-flex";
+        hostDashboard.classList.add("show");
+        gamePlayContainer.style.display = "none";
+        renderHostDashboard();
+      } else if (state.currentRole === "team1") {
+        badge.innerHTML = `🔴 ${escapeHtml(state.teams[0].name)}`;
+        hostBtn.style.display = "none";
+        hostDashboard.classList.remove("show");
+        gamePlayContainer.style.display = "";
+      } else {
+        badge.innerHTML = `🔵 ${escapeHtml(state.teams[1].name)}`;
+        hostBtn.style.display = "none";
+        hostDashboard.classList.remove("show");
+        gamePlayContainer.style.display = "";
+      }
+
+      renderScoreboard();
+      updateTurnBadge();
+      if (state.currentRole !== "host" && !state.currentItem) {
+        loadNextQuestion();
+      }
+    }
+
+    document.getElementById("switchRoleBtn").addEventListener("click", () => {
+      document.getElementById("view-game").classList.remove("active");
+      document.getElementById("view-login").classList.add("active");
+      document.getElementById("scoreboardStrip").classList.remove("show");
+      document.getElementById("switchRoleBtn").style.display = "none";
+      document.getElementById("headerRoleBadge").style.display = "none";
+      document.getElementById("hostControlsBtn").style.display = "none";
+      document.getElementById("hostDashboard").classList.remove("show");
+      document.getElementById("gamePlayContainer").style.display = "";
+      loginErrorEl.classList.remove("show");
+    });
+
+    /* =====================================================================
+       SCOREBOARD, HOST DASHBOARD & HOST CONTROLS
+       ===================================================================== */
+    function renderScoreboard() {
+      const strip = document.getElementById("scoreboardStrip");
+      strip.innerHTML = "";
+
+      state.teams.forEach((team, idx) => {
+        const isActive = idx === state.activeTurnIndex;
+        const pill = document.createElement("div");
+        pill.className = "team-pill" + (isActive ? " active-turn" : "");
+        pill.style.borderColor = isActive ? team.color : "transparent";
+        pill.innerHTML = `
+          <span class="team-dot" style="background:${team.color};"></span>
+          <strong>${escapeHtml(team.name)}</strong>
+          <span class="team-score-badge">${team.score}</span>
+          ${isActive ? '<span class="turn-indicator">Turn</span>' : ""}
+        `;
+        strip.appendChild(pill);
+      });
+    }
+
+    function renderHostDashboard() {
+      const grid = document.getElementById("teamProgressGrid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      state.teams.forEach((team, idx) => {
+        const slotLabel = idx === 0 ? "Team 1" : "Team 2";
+
+        const card = document.createElement("div");
+        card.className = "progress-card";
+        card.innerHTML = `
+          <div class="progress-card-header">
+            <div class="progress-card-title">
+              <span class="team-dot" style="background:${team.color};"></span>
+              <span>${escapeHtml(team.name)} <small style="color:var(--text-muted); font-weight:700; font-size:0.78rem;">(${slotLabel})</small></span>
+            </div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-val" style="color:var(--green);">${team.correctLetters}</div>
+              <div class="stat-lbl">Correct</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" style="color:var(--red);">${team.wrongLetters}</div>
+              <div class="stat-lbl">Wrong</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" style="color:var(--red);">${team.wrongLetters}</div>
+              <div class="stat-lbl">Hanged</div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      const tbody = document.getElementById("roundHistoryBody");
+      if (state.roundHistory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:1rem;">No completed rounds yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.roundHistory.map(r => `
+        <tr>
+          <td><strong>${escapeHtml(r.word)}</strong></td>
+          <td style="text-transform:uppercase; font-size:0.78rem; font-weight:700;">${escapeHtml(r.diff)}</td>
+          <td>${escapeHtml(r.team)}</td>
+          <td><span class="res-badge ${r.result === "Solved" ? "solved" : "hanged"}">${escapeHtml(r.result)}</span></td>
+          <td>${r.wrongGuesses} / 6</td>
+          <td style="color:var(--text-muted); font-size:0.8rem;">${escapeHtml(r.time)}</td>
+        </tr>
+      `).join("");
+    }
+
+    const hostModal = document.getElementById("hostModal");
+    function openHostModal() {
+      document.getElementById("hostT1Name").value = state.teams[0].name;
+      document.getElementById("hostT2Name").value = state.teams[1].name;
+      document.getElementById("hostT1Score").textContent = String(state.teams[0].score);
+      document.getElementById("hostT2Score").textContent = String(state.teams[1].score);
+      document.getElementById("hostRequiredNameInput").value = state.requiredHostName;
+      hostModal.classList.add("open");
+    }
+
+    function closeHostModal() {
+      hostModal.classList.remove("open");
+    }
+
+    document.getElementById("hostControlsBtn").addEventListener("click", openHostModal);
+    document.getElementById("dashOpenControlsBtn").addEventListener("click", openHostModal);
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      if (state.roundHistory.length === 0) {
+        showToast("Round history is already empty.");
+        return;
+      }
+      state.roundHistory = [];
+      renderHostDashboard();
+      saveState();
+      showToast("Round history cleared!");
+    });
+    document.getElementById("closeHostModalBtn").addEventListener("click", closeHostModal);
+    hostModal.addEventListener("click", e => {
+      if (e.target === hostModal) closeHostModal();
+    });
+
+    window.adjustScore = function(teamIdx, delta) {
+      state.teams[teamIdx].score = Math.max(0, state.teams[teamIdx].score + delta);
+      document.getElementById(teamIdx === 0 ? "hostT1Score" : "hostT2Score").textContent =
+        String(state.teams[teamIdx].score);
+      renderScoreboard();
+      renderHostDashboard();
+      saveState();
+    };
+
+    document.getElementById("hostSaveBtn").addEventListener("click", () => {
+      const t1 = document.getElementById("hostT1Name").value.trim();
+      const t2 = document.getElementById("hostT2Name").value.trim();
+      const newHost = document.getElementById("hostRequiredNameInput").value.trim();
+      if (t1) state.teams[0].name = t1;
+      if (t2) state.teams[1].name = t2;
+      if (newHost) state.requiredHostName = newHost;
+      if (state.currentRole === "host") {
+        document.getElementById("headerRoleBadge").innerHTML = `👑 ${escapeHtml(state.requiredHostName)} (Host)`;
+      }
+      renderScoreboard();
+      renderHostDashboard();
+      updateTurnBadge();
+      saveState();
+      closeHostModal();
+      showToast("Host changes saved!");
+    });
+
+    document.getElementById("hostResetScoresBtn").addEventListener("click", () => {
+      state.teams[0].score = 0;
+      state.teams[1].score = 0;
+      document.getElementById("hostT1Score").textContent = "0";
+      document.getElementById("hostT2Score").textContent = "0";
+      renderScoreboard();
+      renderHostDashboard();
+      saveState();
+      showToast("Scores reset to 0.");
+    });
+
+    document.getElementById("hostResetAllBtn").addEventListener("click", () => {
+      state.teams.forEach(t => {
+        t.score = 0;
+        t.wins = 0;
+        t.losses = 0;
+        t.correctLetters = 0;
+        t.wrongLetters = 0;
+      });
+      state.roundHistory = [];
+      state.played = { easy: new Set(), medium: new Set(), hard: new Set(), all: new Set() };
+      document.getElementById("hostT1Score").textContent = "0";
+      document.getElementById("hostT2Score").textContent = "0";
+      renderScoreboard();
+      renderHostDashboard();
+      updateProgress();
+      saveState();
+      showToast("All team progress and history reset!");
+    });
+
+    document.getElementById("hostRevealAnswerBtn").addEventListener("click", () => {
+      revealAnswer();
+      closeHostModal();
+    });
+
+    document.getElementById("hostJumpWordBtn").addEventListener("click", () => {
+      const word = document.getElementById("hostWordSelect").value;
+      const found = ALL_QUESTIONS.find(q => q.word === word);
+      if (found) {
+        state.currentItem = found;
+        resetRound();
+        closeHostModal();
+        showToast(`Loaded: ${found.diff.toUpperCase()} question`);
+      }
+    });
+
+    /* =====================================================================
+       MATH HANGMAN GAME LOGIC
+       ===================================================================== */
+    function initGame() {
+      // Build A-Z keyboard
+      const kb = document.getElementById("keyboard");
+      kb.innerHTML = "";
+      for (let i = 65; i <= 90; i++) {
+        const ch = String.fromCharCode(i);
+        const btn = document.createElement("button");
+        btn.className = "key-btn";
+        btn.textContent = ch;
+        btn.dataset.letter = ch;
+        btn.addEventListener("click", () => handleGuess(ch));
+        kb.appendChild(btn);
+      }
+
+      // Populate Host word jump dropdown
+      const sel = document.getElementById("hostWordSelect");
+      sel.innerHTML = "";
+      ALL_QUESTIONS.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item.word;
+        opt.textContent = `[${item.diff.toUpperCase()}] ${item.word}`;
+        sel.appendChild(opt);
+      });
+
+      // Difficulty buttons
+      document.querySelectorAll("#diffControl .seg-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#diffControl .seg-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.diff = btn.dataset.diff;
+          loadNextQuestion();
+        });
+      });
+
+      document.getElementById("switchTurnBtn").addEventListener("click", () => {
+        advanceTurn();
+        showToast(`Turn switched to ${state.teams[state.activeTurnIndex].name}`);
+      });
+
+      document.getElementById("resetRoundBtn").addEventListener("click", resetRound);
+
+      document.getElementById("nextQuestionBtn").addEventListener("click", () => {
+        if (state.roundOver) {
+          advanceTurn();
+        }
+        loadNextQuestion();
+      });
+
+      document.getElementById("toggleClueBtn").addEventListener("click", () => {
+        state.clueVisible = !state.clueVisible;
+        document.getElementById("clueText").style.visibility = state.clueVisible ? "visible" : "hidden";
+        document.getElementById("toggleClueBtn").textContent = state.clueVisible ? "Hide Clue" : "Show Clue";
+      });
+
+      // Physical keyboard support
+      window.addEventListener("keydown", e => {
+        if (!document.getElementById("view-game").classList.contains("active")) return;
+        if (state.currentRole === "host") return;
+        if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || hostModal.classList.contains("open")) return;
+        const key = e.key.toUpperCase();
+        if (/^[A-Z]$/.test(key)) handleGuess(key);
+      });
+    }
+
+    function getPool(diff) {
+      return diff === "all" ? ALL_QUESTIONS : QUESTIONS[diff];
+    }
+
+    function loadNextQuestion() {
+      const diff = state.diff;
+      const pool = getPool(diff);
+      const played = state.played[diff];
+
+      let available = pool.filter(item => !played.has(item.word));
+      if (available.length === 0) {
+        played.clear();
+        available = pool.slice();
+        showToast("All questions played in this category! Reshuffling.");
+      }
+
+      const pick = available[Math.floor(Math.random() * available.length)];
+      state.currentItem = pick;
+      played.add(pick.word);
+      resetRound();
+    }
+
+    function resetRound() {
+      if (!state.currentItem) return;
+      state.guessed = new Set();
+      state.wrongCount = 0;
+      state.roundOver = false;
+
+      const banner = document.getElementById("gameBanner");
+      banner.className = "status-banner";
+      banner.textContent = "";
+
+      document.getElementById("clueText").textContent = state.currentItem.clue;
+      document.getElementById("clueDiffTag").textContent = state.currentItem.diff.toUpperCase();
+      document.getElementById("wrongCountText").textContent = "0";
+
+      for (let i = 1; i <= 6; i++) {
+        document.getElementById(`hm-part-${i}`).classList.remove("visible");
+      }
+
+      document.querySelectorAll("#keyboard .key-btn").forEach(btn => {
+        btn.disabled = false;
+        btn.classList.remove("correct", "wrong");
+      });
+
+      renderWord();
+      updateTurnBadge();
+      updateProgress();
+      renderScoreboard();
+    }
+
+    function renderWord(revealMissed = false) {
+      const display = document.getElementById("wordDisplay");
+      display.innerHTML = "";
+      for (const ch of state.currentItem.word) {
+        const slot = document.createElement("div");
+        slot.className = "letter-slot";
+        if (state.guessed.has(ch)) {
+          slot.textContent = ch;
+          slot.classList.add("revealed");
+        } else if (revealMissed) {
+          slot.textContent = ch;
+          slot.classList.add("missed-reveal");
+        }
+        display.appendChild(slot);
+      }
+    }
+
+    function handleGuess(letter) {
+      if (state.roundOver || state.guessed.has(letter)) return;
+      state.guessed.add(letter);
+
+      const word = state.currentItem.word;
+      const btn = document.querySelector(`#keyboard .key-btn[data-letter="${letter}"]`);
+      const keepTurn = document.getElementById("keepTurnToggle").checked;
+      const activeTeam = state.teams[state.activeTurnIndex];
+
+      if (word.includes(letter)) {
+        activeTeam.correctLetters += 1;
+        if (btn) {
+          btn.classList.add("correct");
+          btn.disabled = true;
+        }
+        renderWord();
+
+        const solved = [...word].every(ch => state.guessed.has(ch));
+        if (solved) {
+          state.roundOver = true;
+          activeTeam.score += 1;
+          activeTeam.wins += 1;
+          recordRoundHistory(activeTeam.name, "Solved");
+          showBanner(`🎉 ${activeTeam.name} solved it! Answer: ${word} (+1 pt)`, "var(--green)");
+          disableKeyboard();
+          renderScoreboard();
+        } else if (!keepTurn) {
+          advanceTurn();
+        }
+      } else {
+        activeTeam.wrongLetters += 1;
+        if (btn) {
+          btn.classList.add("wrong");
+          btn.disabled = true;
+        }
+        state.wrongCount++;
+        document.getElementById("wrongCountText").textContent = String(state.wrongCount);
+        const part = document.getElementById(`hm-part-${state.wrongCount}`);
+        if (part) part.classList.add("visible");
+
+        if (state.wrongCount >= state.maxWrong) {
+          state.roundOver = true;
+          activeTeam.losses += 1;
+          recordRoundHistory(activeTeam.name, "Hanged");
+          renderWord(true);
+          showBanner(`💀 Out of guesses! The answer was ${word}.`, "var(--red)");
+          disableKeyboard();
+        } else {
+          advanceTurn();
+        }
+      }
+      renderHostDashboard();
+      saveState();
+    }
+
+    function recordRoundHistory(teamName, result) {
+      const slotLabel = state.activeTurnIndex === 0 ? "Team 1" : "Team 2";
+      const displayTeam = teamName.toUpperCase() === slotLabel.toUpperCase()
+        ? teamName
+        : `${teamName} (${slotLabel})`;
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      state.roundHistory.unshift({
+        word: state.currentItem.word,
+        diff: state.currentItem.diff,
+        team: displayTeam,
+        result,
+        wrongGuesses: state.wrongCount,
+        time: timeStr
+      });
+    }
+
+    function advanceTurn() {
+      state.activeTurnIndex = state.activeTurnIndex === 0 ? 1 : 0;
+      renderScoreboard();
+      updateTurnBadge();
+      saveState();
+    }
+
+    function updateTurnBadge() {
+      const team = state.teams[state.activeTurnIndex];
+      document.getElementById("turnBadgeText").innerHTML =
+        `Active Turn: <strong style="color:${team.color};">${escapeHtml(team.name)}</strong>`;
+    }
+
+    function updateProgress() {
+      const pool = getPool(state.diff);
+      const playedCount = state.played[state.diff].size;
+      const label = state.diff === "all" ? "All" : state.diff.charAt(0).toUpperCase() + state.diff.slice(1);
+      document.getElementById("progressText").textContent = `Played ${playedCount} / ${pool.length} in ${label}`;
+    }
+
+    function revealAnswer() {
+      if (!state.currentItem || state.roundOver) return;
+      state.roundOver = true;
+      renderWord(true);
+      disableKeyboard();
+      showBanner(`Answer revealed: ${state.currentItem.word}`, "var(--blue)");
+    }
+
+    function disableKeyboard() {
+      document.querySelectorAll("#keyboard .key-btn").forEach(b => b.disabled = true);
+    }
+
+    function showBanner(text, bg) {
+      const banner = document.getElementById("gameBanner");
+      banner.textContent = text;
+      banner.style.background = bg;
+      banner.style.color = "#fff";
+      banner.classList.add("show");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      initGame();
+      renderScoreboard();
+    });
+
+    // Live sync across tabs/windows on the same browser
+    window.addEventListener("storage", e => {
+      if (e.key === STORAGE_KEY) {
+        loadState();
+        renderScoreboard();
+        if (state.currentRole === "host") {
+          renderHostDashboard();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
