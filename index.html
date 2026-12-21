@@ -1845,6 +1845,11 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const data = JSON.parse(raw);
+        state.currentItem = null;
+        state.currentTeamIndex = null;
+        state.guessed = new Set();
+        state.wrongCount = 0;
+        state.roundOver = false;
         if (data.requiredHostName) state.requiredHostName = String(data.requiredHostName);
         if (Array.isArray(data.teams) && data.teams.length >= 2 && data.teams.length <= 3) {
           state.teams = state.teams.map((def, i) => ({
@@ -2326,6 +2331,7 @@
         state.clueVisible = !state.clueVisible;
         document.getElementById("clueText").style.visibility = state.clueVisible ? "visible" : "hidden";
         document.getElementById("toggleClueBtn").textContent = state.clueVisible ? "Hide Clue" : "Show Clue";
+        saveState();
       });
 
       // Physical keyboard support
@@ -2342,26 +2348,178 @@
       return diff === "all" ? ALL_QUESTIONS : QUESTIONS[diff];
     }
 
-    function loadNextQuestion() {
-      const diff = state.diff;
-      const pool = getPool(diff);
-      const played = state.played[diff];
+    function getTeamIndexForRole(role) {
+      const match = /^team([1-3])$/.exec(role || "");
+      return match ? Number(match[1]) - 1 : null;
+    }
 
-      let available = pool.filter(item => !played.has(item.word));
-      if (available.length === 0) {
-        played.clear();
-        available = pool.slice();
-        showToast("All questions played in this category! Reshuffling.");
+    function getCurrentRoleTeamIndex() {
+      return getTeamIndexForRole(state.currentRole) ?? state.activeTurnIndex;
+    }
+
+    function shuffle(items) {
+      const shuffled = items.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    function startNewMatch() {
+      const availableByDifficulty = Object.fromEntries(
+        Object.keys(QUESTIONS).map(diff => [
+          diff,
+          QUESTIONS[diff].filter(item => !state.usedWordIds.has(item.id))
+        ])
+      );
+      if (Object.values(availableByDifficulty).some(items => items.length < 3)) {
+        window.alert("Not enough unique words remaining to start a new match without repeating.");
+        return;
       }
 
-      const pick = available[Math.floor(Math.random() * available.length)];
-      state.currentItem = pick;
-      played.add(pick.word);
+      const pendingAssignments = state.matchAssignments
+        ? state.matchAssignments.flatMap(assignment => ["easy", "medium", "hard"]
+          .map(diff => assignment[diff])
+          .filter(id => !state.completedWordIds.has(id)))
+        : [];
+      if (pendingAssignments.length && !window.confirm("Start a new match and leave the remaining assigned questions unused?")) {
+        return;
+      }
+
+      const assignments = Array.from({ length: 3 }, () => ({}));
+      const newUsedWordIds = new Set(state.usedWordIds);
+      Object.keys(QUESTIONS).forEach(diff => {
+        const selected = shuffle(availableByDifficulty[diff]).slice(0, 3);
+        selected.forEach((item, teamIndex) => {
+          assignments[teamIndex][diff] = item.id;
+          newUsedWordIds.add(item.id);
+        });
+      });
+
+      state.usedWordIds = newUsedWordIds;
+      state.matchAssignments = assignments;
+      state.completedWordIds = new Set();
+      state.currentItem = null;
+      state.currentTeamIndex = null;
+      state.guessed.clear();
+      state.wrongCount = 0;
+      state.roundOver = false;
+      state.diff = "easy";
+      updateHostWordOptions();
+      loadAssignedQuestion(ALL_QUESTIONS.find(item => item.id === assignments[0].easy), 0);
+      renderScoreboard();
+      showToast("New match started with 9 unique questions.");
+    }
+
+    function findAssignmentForWord(id) {
+      if (!state.matchAssignments) return null;
+      for (let teamIndex = 0; teamIndex < state.matchAssignments.length; teamIndex++) {
+        for (const diff of ["easy", "medium", "hard"]) {
+          if (state.matchAssignments[teamIndex][diff] === id) return { teamIndex, diff };
+        }
+      }
+      return null;
+    }
+
+    function updateHostWordOptions() {
+      const select = document.getElementById("hostWordSelect");
+      if (!select) return;
+      select.innerHTML = "";
+      const assignedItems = state.matchAssignments
+        ? state.matchAssignments.flatMap((assignment, teamIndex) =>
+          ["easy", "medium", "hard"].map(diff => ({
+            item: ALL_QUESTIONS.find(question => question.id === assignment[diff]),
+            teamIndex
+          }))
+        ).filter(entry => entry.item && !state.completedWordIds.has(entry.item.id))
+        : [];
+
+      if (!assignedItems.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No unused questions in the current match";
+        select.appendChild(option);
+        select.disabled = true;
+        return;
+      }
+
+      select.disabled = false;
+      assignedItems.forEach(({ item, teamIndex }) => {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = `[${item.diff.toUpperCase()} · ${item.points} PTS] ${item.word} — Team ${teamIndex + 1}`;
+        select.appendChild(option);
+      });
+    }
+
+    function loadAssignedQuestion(item, teamIndex) {
+      if (!item || !state.matchAssignments || state.completedWordIds.has(item.id)) return;
+      state.currentItem = item;
+      state.currentTeamIndex = teamIndex;
+      state.activeTurnIndex = teamIndex;
+      state.diff = item.diff;
+      syncDifficultyButtons();
       resetRound();
+      updateHostWordOptions();
+      saveState();
+    }
+
+    function loadNextQuestion(preferredDiff = state.diff, teamIndex = getCurrentRoleTeamIndex()) {
+      if (!state.matchAssignments) {
+        clearCurrentQuestion("Waiting for the host to start a match.", teamIndex);
+        showToast("A host must start a match before teams can play.");
+        return;
+      }
+      const assignedItems = ["easy", "medium", "hard"]
+        .map(diff => ({
+          diff,
+          item: ALL_QUESTIONS.find(question => question.id === state.matchAssignments[teamIndex][diff])
+        }))
+        .filter(entry => entry.item && !state.completedWordIds.has(entry.item.id));
+      if (!assignedItems.length) {
+        clearCurrentQuestion("No unused questions remain for this team in the current match.", teamIndex);
+        showToast(`${state.teams[teamIndex].name} has no unused questions left in this match.`);
+        return;
+      }
+      const pick = assignedItems.find(entry => entry.diff === preferredDiff) || assignedItems[0];
+      loadAssignedQuestion(pick.item, teamIndex);
+    }
+
+    function clearCurrentQuestion(message, teamIndex) {
+      state.currentItem = null;
+      state.currentTeamIndex = teamIndex;
+      state.guessed.clear();
+      state.wrongCount = 0;
+      state.roundOver = false;
+      document.getElementById("clueText").textContent = message;
+      document.getElementById("clueDiffTag").textContent = "—";
+      document.getElementById("wrongCountText").textContent = "0";
+      document.getElementById("wordDisplay").innerHTML = "";
+      document.getElementById("gameBanner").className = "status-banner";
+      for (let i = 1; i <= 6; i++) {
+        document.getElementById(`hm-part-${i}`).classList.remove("visible");
+      }
+      document.querySelectorAll("#keyboard .key-btn").forEach(button => {
+        button.disabled = true;
+        button.classList.remove("correct", "wrong");
+      });
+      updateProgress();
+      saveState();
+    }
+
+    function syncDifficultyButtons() {
+      document.querySelectorAll("#diffControl .seg-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.diff === state.diff);
+      });
     }
 
     function resetRound() {
       if (!state.currentItem) return;
+      if (state.completedWordIds.has(state.currentItem.id)) {
+        showToast("This assigned question is already complete.");
+        return;
+      }
       state.guessed = new Set();
       state.wrongCount = 0;
       state.roundOver = false;
@@ -2371,7 +2529,10 @@
       banner.textContent = "";
 
       document.getElementById("clueText").textContent = state.currentItem.clue;
-      document.getElementById("clueDiffTag").textContent = state.currentItem.diff.toUpperCase();
+      document.getElementById("clueText").style.visibility = state.clueVisible ? "visible" : "hidden";
+      document.getElementById("toggleClueBtn").textContent = state.clueVisible ? "Hide Clue" : "Show Clue";
+      document.getElementById("clueDiffTag").textContent =
+        `${state.currentItem.diff.toUpperCase()} · ${state.currentItem.points} PTS`;
       document.getElementById("wrongCountText").textContent = "0";
 
       for (let i = 1; i <= 6; i++) {
@@ -2387,11 +2548,42 @@
       updateTurnBadge();
       updateProgress();
       renderScoreboard();
+      saveState();
+    }
+
+    function restoreCurrentRound() {
+      if (!state.currentItem) return;
+      const banner = document.getElementById("gameBanner");
+      banner.className = "status-banner";
+      banner.textContent = "";
+      document.getElementById("clueText").textContent = state.currentItem.clue;
+      document.getElementById("clueText").style.visibility = state.clueVisible ? "visible" : "hidden";
+      document.getElementById("toggleClueBtn").textContent = state.clueVisible ? "Hide Clue" : "Show Clue";
+      document.getElementById("clueDiffTag").textContent =
+        `${state.currentItem.diff.toUpperCase()} · ${state.currentItem.points} PTS`;
+      document.getElementById("wrongCountText").textContent = String(state.wrongCount);
+      for (let i = 1; i <= 6; i++) {
+        document.getElementById(`hm-part-${i}`).classList.toggle("visible", i <= state.wrongCount);
+      }
+      document.querySelectorAll("#keyboard .key-btn").forEach(btn => {
+        const letter = btn.dataset.letter;
+        btn.classList.remove("correct", "wrong");
+        btn.disabled = state.guessed.has(letter) || state.roundOver;
+        if (state.guessed.has(letter)) {
+          btn.classList.add(state.currentItem.word.includes(letter) ? "correct" : "wrong");
+        }
+      });
+      renderWord(state.roundOver && state.wrongCount >= state.maxWrong);
+      syncDifficultyButtons();
+      updateTurnBadge();
+      updateProgress();
+      renderScoreboard();
     }
 
     function renderWord(revealMissed = false) {
       const display = document.getElementById("wordDisplay");
       display.innerHTML = "";
+      if (!state.currentItem) return;
       for (const ch of state.currentItem.word) {
         const slot = document.createElement("div");
         slot.className = "letter-slot";
@@ -2407,7 +2599,7 @@
     }
 
     function handleGuess(letter) {
-      if (state.roundOver || state.guessed.has(letter)) return;
+      if (!state.currentItem || state.roundOver || state.guessed.has(letter)) return;
       state.guessed.add(letter);
 
       const word = state.currentItem.word;
@@ -2426,10 +2618,11 @@
         const solved = [...word].every(ch => state.guessed.has(ch));
         if (solved) {
           state.roundOver = true;
-          activeTeam.score += 1;
+          activeTeam.score += state.currentItem.points;
           activeTeam.wins += 1;
+          completeCurrentQuestion();
           recordRoundHistory(activeTeam.name, "Solved");
-          showBanner(`🎉 ${activeTeam.name} solved it! Answer: ${word} (+1 pt)`, "var(--green)");
+          showBanner(`🎉 ${activeTeam.name} solved it! Answer: ${word} (+${state.currentItem.points} pts)`, "var(--green)");
           disableKeyboard();
           renderScoreboard();
         } else if (!keepTurn) {
@@ -2449,6 +2642,7 @@
         if (state.wrongCount >= state.maxWrong) {
           state.roundOver = true;
           activeTeam.losses += 1;
+          completeCurrentQuestion();
           recordRoundHistory(activeTeam.name, "Hanged");
           renderWord(true);
           showBanner(`💀 Out of guesses! The answer was ${word}.`, "var(--red)");
@@ -2462,7 +2656,7 @@
     }
 
     function recordRoundHistory(teamName, result) {
-      const slotLabel = state.activeTurnIndex === 0 ? "Team 1" : "Team 2";
+      const slotLabel = `Team ${state.activeTurnIndex + 1}`;
       const displayTeam = teamName.toUpperCase() === slotLabel.toUpperCase()
         ? teamName
         : `${teamName} (${slotLabel})`;
@@ -2479,7 +2673,7 @@
     }
 
     function advanceTurn() {
-      state.activeTurnIndex = state.activeTurnIndex === 0 ? 1 : 0;
+      state.activeTurnIndex = (state.activeTurnIndex + 1) % state.teams.length;
       renderScoreboard();
       updateTurnBadge();
       saveState();
@@ -2492,18 +2686,30 @@
     }
 
     function updateProgress() {
-      const pool = getPool(state.diff);
-      const playedCount = state.played[state.diff].size;
+      const teamIndex = state.currentTeamIndex ?? getCurrentRoleTeamIndex();
+      const teamAssignments = state.matchAssignments && state.matchAssignments[teamIndex];
       const label = state.diff === "all" ? "All" : state.diff.charAt(0).toUpperCase() + state.diff.slice(1);
-      document.getElementById("progressText").textContent = `Played ${playedCount} / ${pool.length} in ${label}`;
+      const diffs = state.diff === "all" ? ["easy", "medium", "hard"] : [state.diff];
+      const wordIds = teamAssignments ? diffs.map(diff => teamAssignments[diff]).filter(Boolean) : [];
+      const completedCount = wordIds.filter(id => state.completedWordIds.has(id)).length;
+      document.getElementById("progressText").textContent =
+        `Completed ${completedCount} / ${wordIds.length} in ${label}`;
+    }
+
+    function completeCurrentQuestion() {
+      if (!state.currentItem) return;
+      state.completedWordIds.add(state.currentItem.id);
+      updateHostWordOptions();
     }
 
     function revealAnswer() {
       if (!state.currentItem || state.roundOver) return;
       state.roundOver = true;
+      completeCurrentQuestion();
       renderWord(true);
       disableKeyboard();
       showBanner(`Answer revealed: ${state.currentItem.word}`, "var(--blue)");
+      saveState();
     }
 
     function disableKeyboard() {
