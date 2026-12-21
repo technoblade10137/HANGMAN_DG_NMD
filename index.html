@@ -572,6 +572,12 @@
       border-top-color: var(--role-accent);
     }
 
+    .role-card[data-role="team3"] {
+      --role-accent: #15967b;
+      --role-tint: rgba(21, 150, 123, 0.12);
+      border-top-color: var(--role-accent);
+    }
+
     .role-card[data-role="host"] {
       --role-accent: #7358c8;
       --role-tint: rgba(115, 88, 200, 0.1);
@@ -592,6 +598,11 @@
     .role-card.selected[data-role="team2"] {
       border-color: #3478df;
       box-shadow: 0 0 0 3px rgba(52, 120, 223, 0.18), var(--shadow);
+    }
+
+    .role-card.selected[data-role="team3"] {
+      border-color: #15967b;
+      box-shadow: 0 0 0 3px rgba(21, 150, 123, 0.18), var(--shadow);
     }
 
     .role-card.selected[data-role="host"] {
@@ -1471,8 +1482,16 @@
             <p>Reflect the challenge and claim points.</p>
           </button>
 
+          <button type="button" class="role-card" data-role="team3" id="card-team3">
+            <span class="role-index">03 / γ</span>
+            <div class="role-icon" aria-hidden="true"><span>γ</span></div>
+            <span class="role-caption">Third move · proof</span>
+            <h2>Team 3</h2>
+            <p>Take on a fresh set of clues.</p>
+          </button>
+
           <button type="button" class="role-card" data-role="host" id="card-host">
-            <span class="role-index">Σ / 03</span>
+            <span class="role-index">Σ / 04</span>
             <div class="role-icon" aria-hidden="true"><span>∑</span></div>
             <span class="role-caption">Game master · control</span>
             <h2>Host</h2>
@@ -1590,7 +1609,10 @@
       <section class="host-dashboard" id="hostDashboard" aria-label="Host Dashboard and Team Progress">
         <div class="host-dash-header">
           <h2>👑 Host Dashboard &amp; Team Progress</h2>
-          <button type="button" class="btn-secondary" id="dashOpenControlsBtn">⚙️ Manage Settings</button>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" id="startNewMatchBtn">▶ Start New Match</button>
+            <button type="button" class="btn-secondary" id="dashOpenControlsBtn">⚙️ Manage Settings</button>
+          </div>
         </div>
 
         <div class="progress-grid" id="teamProgressGrid">
@@ -1655,6 +1677,14 @@
         <button type="button" class="score-adj-btn" onclick="adjustScore(1, 1)" title="Plus 1">+</button>
       </div>
 
+      <div class="host-team-row">
+        <span class="team-dot" style="background:#15967b;"></span>
+        <input type="text" id="hostT3Name" maxlength="24" aria-label="Team 3 name" />
+        <button type="button" class="score-adj-btn" onclick="adjustScore(2, -1)" title="Minus 1">−</button>
+        <strong id="hostT3Score" style="min-width:26px; text-align:center;">0</strong>
+        <button type="button" class="score-adj-btn" onclick="adjustScore(2, 1)" title="Plus 1">+</button>
+      </div>
+
       <div class="form-field" style="margin-top:0.9rem;">
         <label for="hostRequiredNameInput">Required Host Login Name:</label>
         <input type="text" id="hostRequiredNameInput" class="text-input" maxlength="24" placeholder="HOST" style="padding:0.55rem 0.75rem;" />
@@ -1670,6 +1700,7 @@
 
       <div class="modal-footer">
         <button type="button" class="btn-red" id="hostRevealAnswerBtn" style="margin-right:auto;">Reveal Answer</button>
+        <button type="button" class="btn-red" id="resetUsedWordsBtn">Reset Used Words Pool</button>
         <button type="button" class="btn-red" id="hostResetAllBtn">Reset All Progress</button>
         <button type="button" class="btn-secondary" id="hostResetScoresBtn">Reset Scores</button>
         <button type="button" class="btn-primary" id="hostSaveBtn" style="padding:0.6rem 1.15rem;">Save &amp; Close</button>
