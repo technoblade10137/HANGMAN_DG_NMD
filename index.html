@@ -1634,11 +1634,6 @@
         </div>
 
         <div class="control-group">
-          <label class="toggle-label">
-            <input type="checkbox" id="keepTurnToggle" checked />
-            Keep turn on correct letter
-          </label>
-          <button class="btn-secondary" id="switchTurnBtn">⇄ Switch Turn</button>
           <button class="btn-secondary" id="resetRoundBtn">↺ Reset Round</button>
           <button class="btn-primary" style="padding:0.6rem 1.05rem; font-size:0.92rem;" id="nextQuestionBtn">Next Question →</button>
         </div>
@@ -2386,7 +2381,7 @@
           <span class="team-dot" style="background:${team.color};"></span>
           <strong>${escapeHtml(team.name)}</strong>
           <span class="team-score-badge">${team.score}</span>
-          ${isActive ? '<span class="turn-indicator">Turn</span>' : ""}
+          ${isActive ? '<span class="turn-indicator">Playing</span>' : ""}
         `;
         strip.appendChild(pill);
       });
@@ -2616,11 +2611,6 @@
           state.diff = btn.dataset.diff;
           loadNextQuestion(state.diff, getCurrentRoleTeamIndex());
         });
-      });
-
-      document.getElementById("switchTurnBtn").addEventListener("click", () => {
-        advanceTurn();
-        showToast(`Turn switched to ${state.teams[state.activeTurnIndex].name}`);
       });
 
       document.getElementById("resetRoundBtn").addEventListener("click", resetRound);
@@ -2914,8 +2904,8 @@
 
       const word = state.currentItem.word;
       const btn = document.querySelector(`#keyboard .key-btn[data-letter="${letter}"]`);
-      const keepTurn = document.getElementById("keepTurnToggle").checked;
-      const activeTeam = state.teams[state.activeTurnIndex];
+      const teamIndex = state.currentTeamIndex ?? getCurrentRoleTeamIndex();
+      const activeTeam = state.teams[teamIndex];
 
       if (word.includes(letter)) {
         activeTeam.correctLetters += 1;
@@ -2938,7 +2928,6 @@
           renderScoreboard();
         } else {
           playCorrect();
-          if (!keepTurn) advanceTurn();
         }
       } else {
         activeTeam.wrongLetters += 1;
@@ -2964,7 +2953,6 @@
           disableKeyboard();
         } else {
           if (state.wrongCount === state.maxWrong - 1) playNearDeathReaction();
-          advanceTurn();
         }
       }
       renderHostDashboard();
@@ -2988,17 +2976,11 @@
       });
     }
 
-    function advanceTurn() {
-      state.activeTurnIndex = (state.activeTurnIndex + 1) % state.teams.length;
-      renderScoreboard();
-      updateTurnBadge();
-      saveState();
-    }
-
     function updateTurnBadge() {
-      const team = state.teams[state.activeTurnIndex];
+      const teamIndex = state.currentTeamIndex ?? getCurrentRoleTeamIndex() ?? state.activeTurnIndex;
+      const team = state.teams[teamIndex];
       document.getElementById("turnBadgeText").innerHTML =
-        `Active Turn: <strong style="color:${team.color};">${escapeHtml(team.name)}</strong>`;
+        `Playing as: <strong style="color:${team.color};">${escapeHtml(team.name)}</strong>`;
     }
 
     function updateProgress() {
